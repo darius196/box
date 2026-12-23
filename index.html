@@ -3,1091 +3,728 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Lovebox</title>
-<!-- Damit das iPhone die Seite wie eine echte App behandelt -->
+<!-- Nur eigene Skripte, Verbindung nur zum eigenen Server und zum Briefkasten der Box -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' wss:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Sprechtrainer</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Lovebox">
-<meta name="theme-color" content="#f3ece0">
+<meta name="apple-mobile-web-app-title" content="Sprechen">
+<meta name="theme-color" content="#f7dcd6">
+<link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
 <style>
-  /* ---------- Farben & Schriften ---------- */
   :root {
-    --bg: #f3ece0;        /* Beige-Hintergrund */
-    --papier: #fbf7f0;    /* Briefpapier */
-    --linie: #e7dccb;     /* Papierlinien, Rahmen */
-    --tinte: #3d332c;     /* Text */
-    --blass: #8f8173;     /* Nebentext */
-    --rose: #c0675a;      /* Akzent (Briefkasten, Knopf) */
-    --rose-dunkel: #a4534a;
-    --gruen: #7b9a6c;
-    --serif: ui-serif, "New York", Georgia, "Times New Roman", serif;
+    --grund: #f7dcd6;      /* Korallenrosa, wie die Schachtel */
+    --koralle: #ee9a8c;
+    --karte: #fffaf8;
+    --linie: #ecc5bd;
+    --rot: #7d1a28;        /* dunkles Rot */
+    --rot-tief: #5c101c;
+    --text: #3b1a1c;
+    --blass: #80565a;
+    --gruen: #2f6b48;
+    --serif: ui-serif, "New York", Georgia, serif;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; background: var(--bg); color: var(--tinte);
-    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-  main { max-width: 440px; margin: 0 auto;
-    padding: calc(env(safe-area-inset-top) + 14px) 20px calc(env(safe-area-inset-bottom) + 28px); }
-  .hidden { display: none !important; }
+  html, body { margin: 0; background: var(--grund); color: var(--text);
+    font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }
+  button, a, summary { touch-action: manipulation; }
+  main { max-width: 460px; margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 96px); }
+  .weg { display: none !important; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  h1 { font: 600 23px var(--serif); margin: 0; color: var(--rot); }
+  h2 { font: 600 20px/1.25 var(--serif); margin: 22px 0 8px; color: var(--rot); }
+  p { margin: 8px 0; }
+  .klein { font-size: 14px; color: var(--blass); }
+  #status { border: 0; background: none; font: 14px inherit; font-size: 14px; color: var(--blass); padding: 10px 0 10px 10px; display: flex; gap: 7px; align-items: center; }
+  #status i { width: 9px; height: 9px; border-radius: 50%; background: var(--linie); }
+  #status.an i { background: var(--gruen); }
 
-  /* ---------- Kopf ---------- */
-  header { display: flex; align-items: baseline; justify-content: space-between; }
-  h1 { font: 600 22px var(--serif); margin: 0; letter-spacing: .01em; }
-  .status { font-size: 13px; color: var(--blass); display: flex; align-items: center; gap: 6px; }
-  .status i { width: 7px; height: 7px; border-radius: 50%; background: var(--linie); display: inline-block; }
-  .status.on i { background: var(--gruen); }
-  .status.off i { background: var(--rose); }
+  .karte { background: var(--karte); border: 1px solid var(--linie); border-radius: 18px; padding: 18px; margin-bottom: 14px; }
+  .kicker { display: flex; justify-content: space-between; font-size: 14px; color: var(--blass); margin-bottom: 10px; }
+  .gross { font: 600 27px/1.25 var(--serif); margin: 0; overflow-wrap: break-word; }
+  .basis { font-size: 15px; color: var(--blass); margin: 0 0 8px; }
+  .neben { margin: 8px 0 0; color: var(--blass); }
+  .uhr { font: 700 76px/1 var(--serif); color: var(--rot); text-align: center; margin: 16px 0 6px; font-variant-numeric: tabular-nums; }
+  .ruf { background: var(--rot); color: #fff; border-radius: 12px; text-align: center; font: 700 26px/1 var(--serif); letter-spacing: .08em; padding: 14px; margin-top: 16px; }
 
-  /* ---------- Briefkasten ---------- */
-  .kasten { text-align: center; margin: 14px 0 6px; position: relative; }
-  .kasten svg { width: 132px; height: auto; overflow: visible; }
-  #flagge { transform-origin: 124px 78px; transform: rotate(90deg);
-    transition: transform .6s cubic-bezier(.3,1.6,.5,1); }
-  .kasten.voll #flagge { transform: rotate(0deg); }
-  .kasten.wackeln svg { animation: wackeln .5s ease-in-out; }
-  @keyframes wackeln { 25% { transform: rotate(-4deg); } 60% { transform: rotate(3deg); } }
-  .herzinfo { text-align: center; font-size: 14px; color: var(--blass); margin-bottom: 22px; }
-  .herzinfo b { color: var(--tinte); font-weight: 600; }
-  .herzinfo .h { color: var(--rose); }
+  .knopf { display: block; width: 100%; min-height: 50px; border: 0; border-radius: 14px; background: var(--rot); color: #fff;
+    font: 600 17px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 12px 16px; margin-top: 12px; }
+  .knopf.zart { background: var(--karte); color: var(--rot); border: 1.5px solid var(--rot); }
+  .knopf:active { background: var(--rot-tief); color: #fff; }
+  .knopf:disabled { opacity: .45; }
+  .reihe { display: flex; gap: 10px; }
+  .reihe .knopf { flex: 1; }
+  .knopf.laeuft { background: #c02437; color: #fff; border-color: #c02437; }
+  :focus-visible { outline: 3px solid var(--koralle); outline-offset: 2px; }
 
-  /* ---------- Brief ---------- */
-  .brief { background: var(--papier); border-radius: 6px; padding: 22px 22px 18px;
-    box-shadow: 0 1px 2px rgba(61,51,44,.06), 0 8px 24px rgba(61,51,44,.08);
-    position: relative; transition: opacity .3s, transform .3s; }
-  .brief.weg { opacity: 0; transform: scale(.96); }
-  .anrede { font: italic 15px var(--serif); color: var(--blass); margin-bottom: 4px; }
-  textarea { width: 100%; min-height: 150px; resize: none; border: 0; background: transparent;
-    color: var(--tinte); font: 19px/32px var(--serif); padding: 0; outline: none;
-    /* Linien wie auf Briefpapier */
-    background-image: linear-gradient(transparent 31px, var(--linie) 31px, var(--linie) 32px);
-    background-size: 100% 32px; background-attachment: local; }
-  textarea::placeholder { color: #c2b5a6; font-style: italic; }
-  .unterschrift { text-align: right; font: italic 17px var(--serif); margin-top: 6px; }
-  .werkzeuge { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; gap: 8px; }
-  .zeichen { display: flex; gap: 6px; }
-  .zeichen button { width: 34px; height: 34px; border: 1px solid var(--linie); border-radius: 50%;
-    background: transparent; color: var(--tinte); font: 16px var(--serif); padding: 0; }
-  .zeichen button:active { background: var(--linie); }
-  .info { font-size: 12px; color: var(--blass); text-align: right; white-space: nowrap; }
-  .einwerfen { display: block; width: 100%; margin-top: 18px; padding: 15px; border: 0; border-radius: 999px;
-    background: var(--rose); color: #fff; font: 600 17px -apple-system, sans-serif; letter-spacing: .01em;
-    transition: background .2s, opacity .2s; }
-  .einwerfen:active { background: var(--rose-dunkel); }
-  .einwerfen:disabled { opacity: .35; }
+  textarea, input { width: 100%; border: 1.5px solid var(--linie); border-radius: 12px; background: #fff; color: var(--text);
+    font: 17px/1.4 -apple-system, BlinkMacSystemFont, sans-serif; padding: 12px; }
+  textarea { resize: none; }
+  label { display: block; font-weight: 600; font-size: 15px; margin: 0 0 6px; }
+  .ergebnis { margin-top: 10px; font-size: 18px; }
+  .ergebnis b.fehlt { color: #b01c30; text-decoration: underline wavy; text-underline-offset: 4px; }
+  .ergebnis .da { color: var(--gruen); }
+  .gut { color: var(--gruen); font-weight: 600; }
 
-  /* ---------- Briefe-Verlauf ---------- */
-  h2 { font: 600 15px var(--serif); margin: 30px 0 8px; color: var(--blass); }
-  .verlauf { list-style: none; padding: 0; margin: 0; }
-  .verlauf li { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--linie); }
-  .verlauf li:first-child { border-top: 0; }
-  .verlauf svg { flex: none; width: 26px; margin-top: 3px; }
-  .verlauf .text { font: 15px/1.4 var(--serif); white-space: pre-line; }
-  .verlauf .meta { font-size: 12px; color: var(--blass); margin-top: 2px; }
-  .verlauf .meta.gelesen { color: var(--gruen); }
-  .leer { color: var(--blass); font-size: 14px; font-style: italic; }
-  .fuss { text-align: center; margin-top: 26px; font-size: 13px; }
-  .fuss a { color: var(--blass); }
-  .kennung { margin-top: 6px; font-size: 11px; color: #b8a892; font-family: ui-monospace, monospace; }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; background: var(--karte); border-top: 1px solid var(--linie);
+    display: flex; justify-content: center; padding: 6px 8px calc(env(safe-area-inset-bottom) + 6px); z-index: 5; }
+  nav button { flex: 1; max-width: 115px; min-height: 48px; border: 0; background: none; border-radius: 12px; color: var(--blass); font: 600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  nav button.aktiv { background: var(--grund); color: var(--rot); }
 
-  /* ---------- Tabs ---------- */
-  .tabs { display: flex; background: #e9dfcf; border-radius: 999px; padding: 3px; margin: 14px 0 4px; }
-  .tabs button { flex: 1; border: 0; background: transparent; padding: 8px; border-radius: 999px;
-    font: 600 14px -apple-system, sans-serif; color: var(--blass); }
-  .tabs button.aktiv { background: var(--papier); color: var(--tinte); box-shadow: 0 1px 3px rgba(61,51,44,.12); }
-
-  /* ---------- Lernen ---------- */
-  .lern-kopf { display: flex; gap: 12px; margin-top: 18px; }
-  .lern-kopf > div { flex: 1; background: var(--papier); border-radius: 12px; padding: 14px;
-    box-shadow: 0 1px 2px rgba(61,51,44,.06); }
-  .lern-kopf span { display: block; font-size: 12px; color: var(--blass); }
-  .serie b { font: 600 34px/1 var(--serif); color: var(--rose); display: block; margin-bottom: 4px; }
-  .woche b { font: 600 18px/1.2 var(--serif); display: block; margin-top: 4px; }
-  .heute { display: flex; text-align: center; margin: 16px 0 10px; }
-  .heute div { flex: 1; }
-  .heute b { font: 600 24px var(--serif); display: block; }
-  .heute span { font-size: 12px; color: var(--blass); }
-  .fortschritt { height: 6px; background: var(--linie); border-radius: 3px; overflow: hidden; }
-  .fortschritt div { height: 100%; width: 0; background: var(--gruen); transition: width .6s; }
-  .klein-info { font-size: 12px; color: var(--blass); margin-top: 6px; }
-  .mission { margin-top: 18px; padding: 16px 20px; }
-  .mission-text { font: 18px/1.4 var(--serif); margin: 4px 0; }
-  h2 .tipp { font: 12px -apple-system, sans-serif; color: var(--blass); font-weight: 400; }
-  .karten { list-style: none; padding: 0; margin: 0; }
-  .karten li { padding: 10px 0; border-top: 1px solid var(--linie); }
-  .karten li:first-child { border-top: 0; }
-  .karten .ro { font: 16px var(--serif); }
-  .karten .de { font-size: 13px; color: var(--blass); }
-  .karten .zeile { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-  .karten .punkte { color: var(--rose); letter-spacing: 1px; font-size: 11px; white-space: nowrap; }
-  .karten .p { font-size: 12px; color: var(--gruen); font-style: italic; }
-
-  .wochen { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; margin-top: 4px; }
-  .wochen div { height: 38px; border-radius: 4px; background: var(--linie); position: relative; overflow: hidden; }
-  .wochen div i { position: absolute; left: 0; right: 0; bottom: 0; background: #d9a9a0; }
-  .wochen div b { position: absolute; left: 0; right: 0; bottom: 0; background: var(--rose); }
-  .wochen div.jetzt { outline: 2px solid var(--tinte); outline-offset: 1px; }
-  .wochen div span { position: absolute; top: 2px; left: 0; right: 0; text-align: center; font-size: 9px; color: #8f8173; z-index: 1; }
-  .boxen { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin-top: 12px; background: var(--linie); }
-  .boxen i { display: block; height: 100%; }
-  .heute-liste { list-style: none; padding: 0; margin: 8px 0 4px; }
-  .heute-liste li { padding: 6px 0; border-top: 1px solid var(--linie); font: 16px var(--serif); }
-  .heute-liste li small { display: block; font: 12px -apple-system, sans-serif; color: var(--blass); }
-  /* ---------- Brief: Anrede / Gruß ---------- */
-  .feld { width: 100%; border: 0; border-bottom: 1px solid var(--linie); background: transparent; outline: none;
-    color: var(--tinte); font: italic 18px var(--serif); padding: 4px 0 8px; margin-bottom: 8px; }
-  .feld.rechts { text-align: right; margin: 6px 0 0; border-bottom: 0; border-top: 1px solid var(--linie); padding-top: 10px; }
-  .feld::placeholder { color: #c2b5a6; }
-  .vorschau-titel { font-size: 12px; color: var(--blass); margin: 16px 0 6px; display: flex; justify-content: space-between; }
-  .oleds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .oled { background: #0c1a20; border-radius: 6px; padding: 8px 10px 6px; color: #9fe3f0;
-    font: 12px/1.25 ui-monospace, "SF Mono", Menlo, monospace; min-height: 74px; }
-  .oled .kopf { color: #4f8b97; font-size: 9px; border-bottom: 1px solid #1d3a44; margin-bottom: 4px; display: flex; justify-content: space-between; }
-  .oled div.z { white-space: pre; }
-  /* ---------- Lernen: Unterbereiche ---------- */
-  .sub { display: flex; gap: 6px; overflow-x: auto; margin: 14px -2px 2px; padding: 2px; scrollbar-width: none; }
-  .sub::-webkit-scrollbar { display: none; }
-  .sub button { flex: none; border: 1px solid var(--linie); background: transparent; color: var(--blass);
-    padding: 7px 14px; border-radius: 999px; font: 600 13px -apple-system, sans-serif; }
-  .sub button.aktiv { background: var(--tinte); color: var(--papier); border-color: var(--tinte); }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }
-  .chips button { min-width: 36px; padding: 6px 8px; border: 1px solid var(--linie); border-radius: 8px; background: transparent;
-    color: var(--tinte); font: 600 13px -apple-system, sans-serif; position: relative; }
-  .chips button.gesperrt { color: #b8a892; }
-  .chips button.jetzt { border-color: var(--rose); }
-  .chips button.gewaehlt { background: var(--rose); color: #fff; border-color: var(--rose); }
-  .banner { background: var(--papier); border-radius: 12px; padding: 14px 16px; margin: 10px 0; font-size: 14px; box-shadow: 0 1px 2px rgba(61,51,44,.06); }
-  .banner b { font-family: var(--serif); }
-  .knopf { display: inline-block; margin-top: 10px; padding: 10px 16px; border: 0; border-radius: 999px; background: var(--rose);
-    color: #fff; font: 600 14px -apple-system, sans-serif; }
-  .knopf.leise { background: transparent; color: var(--rose); border: 1px solid var(--rose); }
-  .knopf:disabled { opacity: .4; }
-  .stufe { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 8px 0; }
-  .stufe button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--linie); background: var(--papier);
-    font: 600 22px -apple-system, sans-serif; color: var(--tinte); }
-  .stufe output { font: 600 32px var(--serif); min-width: 60px; text-align: center; }
-  .formular label { display: block; font-size: 12px; color: var(--blass); margin: 12px 0 4px; }
-  .formular input { width: 100%; padding: 11px 12px; border: 1px solid var(--linie); border-radius: 10px; background: var(--papier);
-    color: var(--tinte); font: 16px -apple-system, sans-serif; }
-  .badge { font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 2px 6px; border-radius: 99px; background: #e3d6c1; color: #7a6a57; white-space: nowrap; }
-  .badge.neu { background: #f1d3cd; color: var(--rose-dunkel); }
-  .badge.ok { background: #dbe8d3; color: #4f7040; }
-  .badge.nochmal { background: #f4e1c4; color: #8a6420; }
-  .karten .aktion { margin-top: 4px; font-size: 12px; color: var(--rose); background: none; border: 0; padding: 0; }
-  #toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 20px); transform: translate(-50%, 30px); opacity: 0;
-    background: var(--tinte); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; transition: .3s; z-index: 20; max-width: 90%; text-align: center; }
-  #toast.da { opacity: 1; transform: translate(-50%, 0); }
-  /* ---------- Einrichtung ---------- */
-  .setup h2 { margin-top: 10px; color: var(--tinte); font-size: 20px; }
-  .setup p { color: var(--blass); font-size: 14px; margin-top: 0; }
-  .setup label { display: block; font-size: 13px; color: var(--blass); margin: 14px 0 4px; }
-  .erweitert { margin-top: 14px; font-size: 13px; color: var(--blass); }
-  .erweitert summary { cursor: pointer; }
-  .setup input { width: 100%; padding: 12px 14px; border: 1px solid var(--linie); border-radius: 10px;
-    background: var(--papier); color: var(--tinte); font: 16px -apple-system, sans-serif; }
-
-  /* ---------- Fliegende Dinge (Animation) ---------- */
-  .flieger { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 10; }
-  .flieger #klappe { transform-origin: 50% 0; transform: scaleY(-1); transition: transform .35s ease-in-out; }
-  .flieger.zu #klappe { transform: scaleY(1); }
-  .herzchen { position: absolute; color: var(--rose); font-size: 18px; pointer-events: none;
-    animation: aufsteigen 1.6s ease-out forwards; }
-  @keyframes aufsteigen { from { opacity: 0; transform: translate(0, 0) scale(.6); }
-    20% { opacity: 1; } to { opacity: 0; transform: translate(var(--dx), -70px) scale(1.1); } }
+  details { border-top: 1px solid var(--linie); }
+  details:first-of-type { border-top: 0; }
+  summary { padding: 13px 0; font-weight: 600; color: var(--rot); cursor: pointer; }
+  .satz { display: flex; width: 100%; gap: 12px; align-items: center; text-align: left; border: 0; border-top: 1px solid #f5e1dc; background: none; padding: 10px 0; color: var(--text); font: inherit; }
+  .satz.umbau { padding-left: 18px; }
+  .satz span { flex: 1; } .satz small { display: block; color: var(--blass); font-size: 14px; }
+  .satz::after { content: "▶"; color: var(--rot); font-size: 14px; }
+  .satz.spielt { background: var(--grund); }
+  .zeile { padding: 10px 12px; border-radius: 14px; margin: 8px 0; max-width: 88%; background: #fff; border: 1px solid var(--linie); }
+  .zeile.ich { margin-left: auto; background: var(--grund); }
+  .zeile.spielt { border-color: var(--rot); box-shadow: 0 0 0 1px var(--rot); }
+  .zeile small { display: block; color: var(--blass); }
+  .auftrag { white-space: pre-wrap; font-size: 15px; background: #fff; border: 1px solid var(--linie); border-radius: 12px; padding: 12px; user-select: text; -webkit-user-select: text; }
+  .wahl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .wahl .knopf { margin: 0; } .wahl .aktiv { background: var(--rot); color: #fff; }
+  #toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 84px); transform: translateX(-50%); width: max-content; max-width: 88vw;
+    background: var(--rot-tief); color: #fff; border-radius: 12px; padding: 11px 16px; font-size: 15px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 9; }
+  #toast.da { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <main>
-  <header>
-    <h1>Lovebox</h1>
-    <div id="status" class="status hidden"><i></i><span></span></div>
-  </header>
+  <header><h1>Sprechtrainer</h1><button id="status" type="button"><i></i><span>ohne Box</span></button></header>
 
-  <!-- ===== Einrichtung (nur beim ersten Öffnen) ===== -->
-  <section id="setup" class="setup hidden">
-    <h2>Willkommen</h2>
-    <p>Einmalig einrichten. Die Daten bleiben nur auf diesem Handy.
-       Alle Briefe werden mit dem Schlüssel verschlüsselt, bevor sie das Handy verlassen.</p>
-    <form id="setupForm">
-      <label>Dein Name (steht unter dem Brief)</label>
-      <input name="name" required maxlength="20">
-      <label>Schlüssel der Box</label>
-      <input name="key" required autocapitalize="off" autocorrect="off" autocomplete="off">
-      <details class="erweitert">
-        <summary>Erweitert</summary>
-        <label>Server (Adresse des Briefkastens – normalerweise nicht ändern)</label>
-        <input name="host" required autocapitalize="off" autocorrect="off" value="wss://broker.hivemq.com:8884/mqtt">
-      </details>
-      <button class="einwerfen" type="submit">Speichern</button>
-    </form>
+  <!-- ===== Verbindung zur Box ===== -->
+  <section id="v-box" class="weg">
+    <div class="karte">
+      <h2 style="margin-top:0">Mit der Box verbinden</h2>
+      <p class="klein">Dann folgt diese Seite der Box von selbst. Ohne Schlüssel kannst du trotzdem alles üben.</p>
+      <form id="boxForm" autocomplete="off">
+        <label for="schluessel">Schlüssel der Box</label>
+        <input id="schluessel" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false">
+        <button class="knopf" type="submit">Verbinden</button>
+      </form>
+      <button id="touchtest" class="knopf zart" type="button">Touch-Test an der Box starten</button>
+      <button id="trennen" class="knopf zart" type="button">Verbindung löschen</button>
+      <p class="klein" id="kennung"></p>
+    </div>
   </section>
 
-  <!-- ===== Hauptansicht ===== -->
-  <section id="haupt" class="hidden">
-    <nav class="tabs">
-      <button id="tabBtnBriefe" class="aktiv">Briefe</button>
-      <button id="tabBtnLernen">Lernen</button>
-    </nav>
-
-    <!-- ===== Tab: Lernen ===== -->
-    <div id="tabLernen" class="hidden">
-      <nav class="sub" id="subNav">
-        <button data-sub="uebersicht" class="aktiv">Übersicht</button>
-        <button data-sub="heute">Heute</button>
-        <button data-sub="woerter">Wörter</button>
-        <button data-sub="mehr">Mehr</button>
-      </nav>
-
-      <!-- Übersicht -->
-      <div id="sub-uebersicht">
-        <div class="lern-kopf">
-          <div class="serie"><b id="lSerie">0</b><span>Tage am Stück</span></div>
-          <div class="woche"><span id="lWoche">Woche 1</span><b id="lThema">–</b></div>
-        </div>
-        <div class="heute">
-          <div><b id="lOk">0</b><span>gewusst</span></div>
-          <div><b id="lFail">0</b><span>nochmal</span></div>
-          <div><b id="lOffen">0</b><span>offen</span></div>
-        </div>
-        <div class="fortschritt"><div id="lBalken"></div></div>
-        <div class="klein-info" id="lGesamt">–</div>
-
-        <div class="brief mission" id="lMissionBox">
-          <div class="anrede">Mission für heute Abend</div>
-          <div id="lMission" class="mission-text"></div>
-          <div class="klein-info">Die Sätze von heute stehen unter „Heute“.</div>
-        </div>
-
-        <h2>24 Wochen</h2>
-        <div id="lWochen" class="wochen"></div>
-        <div class="klein-info">Hell = angefangen, dunkel = sitzt sicher. Rahmen = aktuelle Woche. Tipp: Unter „Wörter“ kannst du jede Woche ansehen.</div>
-        <div id="lBoxen" class="boxen"></div>
-
-        <h2>Wackelt noch <span class="tipp">→ benutz diese Sätze mit ihr</span></h2>
-        <ul id="lWackelt" class="karten"></ul>
-        <h2>Zuletzt gelernt</h2>
-        <ul id="lNeu" class="karten"></ul>
-        <h2>Sitzt sicher</h2>
-        <ul id="lKann" class="karten"></ul>
-        <div class="klein-info" id="lStand"></div>
-      </div>
-
-      <!-- Heute -->
-      <div id="sub-heute" class="hidden">
-        <h2 style="margin-top:18px">Heute geübt</h2>
-        <div class="klein-info" id="hZusammen"></div>
-        <ul id="hListe" class="karten"></ul>
-      </div>
-
-      <!-- Wörter -->
-      <div id="sub-woerter" class="hidden">
-        <h2 style="margin-top:18px">Alle Wörter ansehen</h2>
-        <div class="klein-info">Wähle eine Woche. Du siehst jeden Satz mit Aussprache und ob sie ihn schon kann.</div>
-        <div id="wChips" class="chips"></div>
-        <div id="wBanner"></div>
-        <div id="wZusammen" class="klein-info"></div>
-        <ul id="wListe" class="karten"></ul>
-      </div>
-
-      <!-- Mehr -->
-      <div id="sub-mehr" class="hidden">
-        <h2 style="margin-top:18px">Tempo</h2>
-        <div class="banner">
-          <b>Neue Wörter pro Tag</b>
-          <div class="stufe"><button id="tempoMinus">−</button><output id="tempoWert">5</output><button id="tempoPlus">+</button></div>
-          <div class="klein-info" id="tempoInfo"></div>
-        </div>
-        <div class="banner">
-          <b>Schnell unterwegs?</b>
-          <div class="klein-info" style="margin-top:4px">Schaltet die nächste Woche sofort frei. Dann kommen ihre Wörter schon heute dran, statt erst nächste Woche.</div>
-          <button id="wocheVor" class="knopf">Nächste Woche freischalten</button>
-        </div>
-
-        <h2>Eigenes Wort hinzufügen</h2>
-        <div class="banner formular">
-          <label>Deutsch</label>
-          <input id="nDe" maxlength="50" placeholder="z.B. Ich habe Hunger auf Pizza.">
-          <label>Rumänisch</label>
-          <input id="nRo" maxlength="50" placeholder="z.B. Mi-e poftă de pizza." autocapitalize="off">
-          <div class="zeichen" style="margin-top:8px" id="nZeichen">
-            <button type="button">ă</button><button type="button">â</button><button type="button">î</button>
-            <button type="button">ș</button><button type="button">ț</button>
-          </div>
-          <label>Aussprache (wird automatisch vorgeschlagen, du kannst sie ändern)</label>
-          <input id="nPron" maxlength="60" autocapitalize="off">
-          <button id="nSenden" class="knopf" disabled>Hinzufügen</button>
-          <div class="klein-info">Eigene Wörter kommen als Nächstes dran und stehen unter „Wörter“ → „Eigene“.</div>
-        </div>
-      </div>
+  <!-- ===== Startseite der Runde ===== -->
+  <section id="v-start" class="weg">
+    <div class="karte">
+      <div class="kicker"><span id="sSerie"></span><span id="sGesamt"></span></div>
+      <p class="gross" id="sTitel"></p>
+      <p class="neben" id="sText"></p>
+      <button id="sLos" class="knopf" type="button">Runde starten</button>
     </div>
-
-    <!-- ===== Tab: Briefe ===== -->
-    <div id="tabBriefe">
-    <div id="kasten" class="kasten">
-      <svg viewBox="0 0 150 150" aria-label="Briefkasten">
-        <rect x="64" y="118" width="14" height="32" rx="2" fill="#b9a185"/>          <!-- Pfosten -->
-        <rect x="18" y="30" width="106" height="92" rx="20" fill="#c0675a"/>         <!-- Kasten -->
-        <rect x="12" y="24" width="118" height="20" rx="10" fill="#a4534a"/>         <!-- Dach -->
-        <rect id="schlitz" x="40" y="56" width="62" height="8" rx="4" fill="#5b2b25"/> <!-- Schlitz -->
-        <path d="M71 104c-9-6-15-11-15-17 0-4 3-7 7-7 3 0 6 2 8 5 2-3 5-5 8-5 4 0 7 3 7 7 0 6-6 11-15 17z"
-              fill="#f3ece0" opacity=".9"/>                                          <!-- Herz -->
-        <g id="flagge">
-          <rect x="122" y="40" width="4" height="40" rx="2" fill="#7d6a58"/>
-          <path d="M126 40h20l-5 7 5 7h-20z" fill="#e3a94b"/>
-        </g>
-      </svg>
+    <div class="karte klein">
+      <b>So läuft eine Runde (etwa 15 Minuten)</b><br>
+      5 Sätze hören und mitsprechen, 5 Situationen selbst sprechen, jede dreimal umbauen, zum Schluss frei erzählen.
+      <p>Die Stimme ist eine Computerstimme, und die Sätze sind noch nicht von Muttersprachlern geprüft.</p>
     </div>
-    <div class="herzinfo"><span class="h">♥</span> <b id="herzN">0 Herzen</b> von ihr · <span id="herzZeit">noch keins</span></div>
+  </section>
 
-    <div id="brief" class="brief">
-      <input id="anrede" class="feld" maxlength="40" placeholder="Anrede, z.B. Liebes Bbylein," autocomplete="off">
-      <textarea id="text" maxlength="240" placeholder="schreib ihr etwas Schönes …"></textarea>
-      <input id="gruss" class="feld rechts" maxlength="40" placeholder="Gruß, z.B. Dein Darius" autocomplete="off">
-      <div class="werkzeuge">
-        <div class="zeichen">
-          <button type="button">ă</button><button type="button">â</button><button type="button">î</button>
-          <button type="button">ș</button><button type="button">ț</button>
-        </div>
-        <div class="info"><div id="zaehler">0/240</div><div id="seiten"></div></div>
-      </div>
+  <!-- ===== Übungskarte (für Runde und Gespräch) ===== -->
+  <section id="v-karte" class="weg">
+    <div class="karte" id="partner">
+      <div class="kicker"><span>Dein Gegenüber sagt</span></div>
+      <p class="weg" id="pText" lang="ro" style="margin:0;font-size:19px"></p>
+      <p class="weg klein" id="pDe"></p>
+      <div class="reihe"><button class="knopf zart" id="pNochmal" type="button">Nochmal hören</button><button class="knopf zart" id="pZeigen" type="button">Text zeigen</button></div>
     </div>
-    <div class="vorschau-titel"><span>So erscheint der Brief auf der Box</span><span id="vorschauSeiten"></span></div>
-    <div id="oleds" class="oleds"></div>
-    <button id="senden" class="einwerfen" disabled>Brief einwerfen</button>
-
-    <h2>Deine Briefe</h2>
-    <ul id="verlauf" class="verlauf"></ul>
+    <div class="karte">
+      <div class="kicker"><span id="kArt"></span><span id="kNr"></span></div>
+      <p class="basis" id="kBasis" lang="ro"></p>
+      <p class="gross" id="kText"></p>
+      <p class="neben" id="kNeben"></p>
+      <div class="uhr" id="kUhr" role="timer"></div>
+      <div class="ruf" id="kRuf">SPRICH</div>
+      <div class="reihe" id="kTon"><button class="knopf zart" id="bHoeren" type="button">▶ Anhören</button><button class="knopf zart" id="bLangsam" type="button">Langsam</button></div>
+      <button class="knopf zart" id="bAufnahme" type="button">● Aufnehmen</button>
+      <button class="knopf zart" id="bVergleich" type="button">▶ Original, dann du</button>
+      <p class="klein weg" id="kMeldung" role="status"></p>
+      <div id="kAktionen"></div>
     </div>
+    <div class="karte" id="kDiktat">
+      <label for="diktat">Verstehen lassen (freiwillig)</label>
+      <textarea id="diktat" rows="2" lang="ro" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Hier tippen, dann Mikrofontaste der Tastatur"></textarea>
+      <div class="ergebnis" id="ergebnis" role="status"></div>
+      <p class="klein">Die Tastatur muss auf Rumänisch stehen (Weltkugel-Taste), sonst schreibt das iPhone Deutsch mit.</p>
+    </div>
+    <p class="klein">Aufnahmen bleiben auf diesem Handy. Beim Diktieren verarbeitet Apple die Sprache.</p>
+  </section>
 
-    <div class="fuss"><a href="#" id="reset">Einstellungen</a> · <a href="#" id="abmelden">Abmelden</a>
-      <div class="kennung">Box-Kennung: <span id="kennung"></span></div></div>
+  <!-- ===== Gespräch ===== -->
+  <section id="v-gespraech" class="weg">
+    <div class="karte"><h2 style="margin-top:0">Gespräch üben</h2>
+      <p class="klein">Dein Gegenüber spricht, du antwortest. Du siehst nur auf Deutsch, was du sagen sollst.</p>
+      <div id="gListe"></div></div>
+  </section>
+  <section id="v-ganz" class="weg">
+    <div class="karte"><h2 style="margin-top:0" id="gTitel"></h2>
+      <p class="klein">Der ganze Dialog am Stück. Sprich deine Zeilen mit.</p>
+      <button class="knopf" id="gAlles" type="button">▶ Alles anhören</button>
+      <div id="gZeilen" style="margin-top:14px"></div>
+      <button class="knopf zart" id="gZurueck" type="button">Anderes Gespräch</button></div>
+  </section>
+
+  <!-- ===== Frei reden ===== -->
+  <section id="v-frei" class="weg">
+    <div class="karte"><h2 style="margin-top:0">Frei reden</h2>
+      <p>Für ein echtes Gespräch: Wähl ein Thema, kopier den Auftrag, füg ihn in ChatGPT, Claude oder Gemini ein und starte dort den Sprachmodus.</p>
+      <div class="wahl" id="fWahl"></div>
+      <button class="knopf" id="fKopieren" type="button">Auftrag kopieren</button>
+      <p class="klein">Dieses Gespräch läuft in der KI-App und nach deren Datenschutzregeln.</p>
+      <div class="auftrag" id="fText"></div></div>
+  </section>
+
+  <!-- ===== Alle Sätze ===== -->
+  <section id="v-saetze" class="weg">
+    <div class="karte"><h2 style="margin-top:0">Alle Sätze</h2><p class="klein">Antippen zum Anhören.</p><div id="alle"></div></div>
   </section>
 </main>
 
-<div id="toast"></div>
-
-<!-- Umschlag für die Animation (wird beim Senden kopiert) -->
-<template id="umschlagVorlage">
-  <svg class="flieger" width="120" height="80" viewBox="0 0 120 80">
-    <rect x="1" y="1" width="118" height="78" rx="5" fill="#fbf7f0" stroke="#d9cbb5" stroke-width="2"/>
-    <path d="M2 78 L60 40 L118 78" fill="none" stroke="#e1d4bf" stroke-width="2"/>
-    <path id="klappe" d="M2 2 L60 46 L118 2 Z" fill="#f1e8d9" stroke="#d9cbb5" stroke-width="2" stroke-linejoin="round"/>
-    <circle cx="60" cy="44" r="9" fill="#c0675a"/>
-    <path d="M60 49c-3-2-5-4-5-6 0-1.5 1-2.5 2.4-2.5 1 0 2 .7 2.6 1.6.6-.9 1.6-1.6 2.6-1.6 1.4 0 2.4 1 2.4 2.5 0 2-2 4-5 6z" fill="#fbf7f0"/>
-  </svg>
-</template>
+<nav>
+  <button type="button" data-tab="runde">Runde</button>
+  <button type="button" data-tab="gespraech">Gespräch</button>
+  <button type="button" data-tab="frei">Frei reden</button>
+  <button type="button" data-tab="saetze">Sätze</button>
+</nav>
+<div id="toast" role="status"></div>
 
 <script src="mqtt.min.js"></script>
+<script src="karten.js"></script>
 <script>
-// ===============================================================
-//  Einstellungen: werden nur auf diesem Handy gespeichert
-// ===============================================================
+"use strict";
 const $ = (id) => document.getElementById(id);
-let cfg = JSON.parse(localStorage.getItem("lovebox-cfg") || "null");
-let verlauf = JSON.parse(localStorage.getItem("lovebox-verlauf") || "[]");
-let gelesen = JSON.parse(localStorage.getItem("lovebox-gelesen") || "null");
-let client = null;
-const wenigBewegung = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-// Einrichtung per Link möglich: ...#key=XYZ&name=NAME&host=...
-if (location.hash.length > 1) {
-  const p = new URLSearchParams(location.hash.slice(1));
-  if (p.get("key")) {
-    cfg = { name: p.get("name") || "", key: p.get("key"),
-            host: p.get("host") || "wss://broker.hivemq.com:8884/mqtt" };
-    localStorage.setItem("lovebox-cfg", JSON.stringify(cfg));
-  }
-  history.replaceState(null, "", location.pathname);  // Schlüssel aus der Adresszeile entfernen
-}
-
-function zeigeSetup() {
-  $("status").classList.add("hidden");
-  $("setup").classList.remove("hidden");
-  $("haupt").classList.add("hidden");
-  if (cfg) for (const k in cfg) if ($("setupForm")[k]) $("setupForm")[k].value = cfg[k];
-}
-
-$("setupForm").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const f = e.target;
-  const key = saeubere(f.key.value);
-  if (key.length !== 32) {
-    alert(`Der Schlüssel muss 32 Zeichen haben (0–9, a–f). Erkannt: ${key.length}.`);
-    return;
-  }
-  cfg = { name: f.name.value.trim(), key, host: f.host.value.trim() };
-  localStorage.setItem("lovebox-cfg", JSON.stringify(cfg));
-  start();
-});
-
-// Abmelden: alles von diesem Handy löschen (Schlüssel, Name, Verlauf)
-$("abmelden").addEventListener("click", (e) => {
-  e.preventDefault();
-  if (!confirm("Wirklich abmelden? Schlüssel und Briefverlauf werden von diesem Handy gelöscht.")) return;
-  if (client) client.end(true);
-  localStorage.clear();
-  cfg = null; verlauf = []; gelesen = null;
-  $("setupForm").reset();
-  zeigeSetup();
-});
-
-$("reset").addEventListener("click", (e) => { e.preventDefault(); if (client) client.end(true); zeigeSetup(); });
+const zeig = (id, an) => $(id).classList.toggle("weg", !an);
+const SERVER = "wss://broker.hivemq.com:8884/mqtt";
+const SPRINT = [60, 45, 30], ABSTAND = [1, 1, 2, 4, 9, 21];
 
 // ===============================================================
-//  Verbindung zum Briefkasten (MQTT)
+//  Inhalt
 // ===============================================================
-// ---- Verschlüsselung (gleiches Verfahren wie include/geheim.h auf der Box) ----
-// Aus dem geheimen Schlüssel werden mit SHA-256 abgeleitet:
-//   • der AES-256-GCM-Schlüssel   • die geheime Adresse (Topic) im Briefkasten
-let aesKey = null, topicId = "";
+const SIT = KARTEN.themen.flatMap((t) => t.s.map((s) => ({ ...s, thema: t.t })));
+const SATZ = {};                                    // id -> {id, de, ro, thema, basis?}
+for (const s of SIT) { SATZ[s.id] = s; for (const u of s.u) SATZ[u.id] = { ...u, thema: s.thema, basis: s.ro }; }
+for (const g of KARTEN.gespraeche) for (const z of g.z) SATZ[z.id] = z;
+
+let toastUhr;
+function toast(t) { $("toast").textContent = t; $("toast").classList.add("da"); clearTimeout(toastUhr); toastUhr = setTimeout(() => $("toast").classList.remove("da"), 3500); }
+
+// ===============================================================
+//  Ton abspielen. Ein einziges <audio>-Element: Das iPhone erlaubt automatisches
+//  Abspielen nur für ein Element, das schon einmal nach einem Fingertipp lief.
+// ===============================================================
+const spieler = new Audio();
+spieler.preload = "auto";
+let tonPaket = null, tonLaedt = null, spielNr = 0, spielEnde = null;
+const tonUrls = {};
+const STILLE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+
+function tonBasis(art) { try { if (navigator.audioSession) navigator.audioSession.type = art; } catch {} }   // iPhone: auch bei Stummschalter hörbar
+tonBasis("playback");
+
+function ladeToene() {
+  if (tonPaket) return Promise.resolve();
+  tonLaedt ??= fetch("toene.bin?v=" + KARTEN.ver).then((r) => { if (!r.ok) throw new Error("Töne fehlen"); return r.arrayBuffer(); })
+    .then((b) => { tonPaket = b; }).finally(() => { tonLaedt = null; });
+  return tonLaedt;
+}
+function tonUrl(id) {
+  if (!tonUrls[id]) { const [von, laenge] = KARTEN.toene[id]; tonUrls[id] = URL.createObjectURL(new Blob([tonPaket.slice(von, von + laenge)], { type: "audio/mpeg" })); }
+  return tonUrls[id];
+}
+function tonStopp() { spielNr++; spieler.pause(); if (spielEnde) spielEnde(); }
+
+function spieleUrl(url, tempo) {
+  return new Promise((fertig, fehler) => {
+    spielEnde = () => { spielEnde = null; spieler.onended = spieler.onerror = null; fertig(); };
+    spieler.onended = spielEnde;
+    spieler.onerror = () => { spielEnde = null; fehler(new Error("Ton lässt sich nicht abspielen")); };
+    spieler.src = url;
+    spieler.preservesPitch = true;
+    spieler.defaultPlaybackRate = spieler.playbackRate = tempo;
+    const p = spieler.play();
+    if (p) p.catch((e) => { if (e.name === "NotAllowedError") { spielEnde = null; fehler(e); } });
+  });
+}
+// Ersatz, falls die Tondatei nicht geladen werden kann (z.B. beim ersten Öffnen ohne Internet)
+function sprichErsatz(ro) {
+  return new Promise((f) => {
+    if (!window.speechSynthesis) return f();
+    const stimme = speechSynthesis.getVoices().find((v) => /^ro/i.test(v.lang));
+    const s = new SpeechSynthesisUtterance(ro); s.lang = "ro-RO"; if (stimme) s.voice = stimme;
+    s.onend = s.onerror = () => f(); spielEnde = () => { spielEnde = null; speechSynthesis.cancel(); f(); };
+    speechSynthesis.speak(s);
+  });
+}
+// Spielt eine Folge ab: Satz-IDs oder {url}. Eine neue Folge bricht die alte ab.
+async function spiele(folge, { tempo = 1, vorher } = {}) {
+  if (aufnahme.laeuft) return;
+  tonStopp();
+  const nr = spielNr;
+  tonBasis("playback");
+  for (const x of folge) {
+    if (nr !== spielNr) return;
+    if (vorher) vorher(x);
+    if (typeof x === "string") {
+      try { await ladeToene(); } catch { if (nr === spielNr) await sprichErsatz(SATZ[x].ro); continue; }
+      if (nr !== spielNr) return;
+      await spieleUrl(tonUrl(x), tempo);
+    } else await spieleUrl(x.url, 1);
+  }
+  if (nr === spielNr && vorher) vorher(null);
+}
+const hoer = (folge, opt) => spiele(folge, opt).catch((e) => {
+  if (e.name === "NotAllowedError") meldung("Tippe einmal auf „Anhören“, dann spielt das iPhone den Ton ab jetzt von selbst.");
+  else meldung(e.message);
+});
+document.addEventListener("click", () => {                 // erster Fingertipp schaltet den Ton frei
+  if (spieler.src) return;
+  spieler.src = STILLE; const p = spieler.play(); if (p) p.catch(() => {});
+}, { once: true, capture: true });
+
+// ===============================================================
+//  Eigene Stimme. Bleibt NUR im Arbeitsspeicher: wird nie gespeichert und nie gesendet,
+//  beim nächsten Satz und beim Schließen verworfen, Mikrofon nach jeder Aufnahme freigegeben.
+// ===============================================================
+const aufnahme = { laeuft: false, wartet: false, url: null, rec: null, strom: null, nr: 0, uhr: 0 };
+
+function mikroAus() {
+  if (aufnahme.strom) aufnahme.strom.getTracks().forEach((t) => t.stop());
+  aufnahme.strom = null; tonBasis("playback");
+}
+function aufnahmeVerwerfen() {
+  aufnahme.nr++; clearTimeout(aufnahme.uhr);
+  if (aufnahme.rec && aufnahme.rec.state !== "inactive") { aufnahme.rec.ondataavailable = aufnahme.rec.onstop = null; aufnahme.rec.stop(); }
+  aufnahme.rec = null; aufnahme.laeuft = aufnahme.wartet = false;
+  mikroAus();
+  if (aufnahme.url) {
+    if (spieler.src === aufnahme.url) { tonStopp(); spieler.src = STILLE; }
+    URL.revokeObjectURL(aufnahme.url); aufnahme.url = null;
+  }
+}
+async function aufnahmeStart() {
+  tonStopp(); aufnahmeVerwerfen(); meldung("");
+  const nr = aufnahme.nr;
+  aufnahme.wartet = true; zeichneKnoepfe();
+  try {
+    if (!navigator.mediaDevices || !window.MediaRecorder) throw new Error("nicht verfügbar");
+    tonBasis("play-and-record");
+    const strom = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (nr !== aufnahme.nr) { strom.getTracks().forEach((t) => t.stop()); return; }     // inzwischen ist ein anderer Satz dran
+    aufnahme.strom = strom;
+    const teile = [], rec = aufnahme.rec = new MediaRecorder(strom);
+    rec.ondataavailable = (e) => { if (e.data.size) teile.push(e.data); };
+    rec.onstop = () => {
+      aufnahme.laeuft = false; clearTimeout(aufnahme.uhr); mikroAus();
+      if (teile.length) aufnahme.url = URL.createObjectURL(new Blob(teile, { type: rec.mimeType }));
+      zeichneKnoepfe();
+      if (aufnahme.url && karte && karte.zeigeRo) vergleiche();
+    };
+    rec.start();
+    aufnahme.laeuft = true;
+    aufnahme.uhr = setTimeout(aufnahmeStopp, 65000);
+  } catch (e) {
+    if (nr !== aufnahme.nr) return;
+    mikroAus();
+    meldung(e.name === "NotAllowedError" ? "Das Mikrofon ist nicht erlaubt. Du kannst ohne Aufnahme weitermachen." : "Aufnehmen geht hier gerade nicht. Du kannst ohne Aufnahme weitermachen.");
+  } finally { if (nr === aufnahme.nr) { aufnahme.wartet = false; zeichneKnoepfe(); } }
+}
+function aufnahmeStopp() { if (aufnahme.rec && aufnahme.rec.state !== "inactive") aufnahme.rec.stop(); }
+const vergleiche = () => hoer(karte.ton ? [karte.ton, { url: aufnahme.url }] : [{ url: aufnahme.url }]);
+addEventListener("pagehide", () => { aufnahmeVerwerfen(); $("diktat").value = ""; });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { if (aufnahme.laeuft || aufnahme.wartet) { aufnahmeVerwerfen(); zeichneKnoepfe(); } }
+  else if (client && !client.connected) client.reconnect();
+});
+
+// ===============================================================
+//  Diktat vergleichen: ohne Groß-/Kleinschreibung, Satzzeichen und Diakritika
+// ===============================================================
+const GLEICH = { este: "e", "1": "un", o: "un", una: "un", "2": "doi", doua: "doi", "10": "zece" };
+const woerter = (t) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean).map((w) => GLEICH[w] || w);
+
+// Findet die längste gemeinsame Wortfolge und sagt für jedes Wort des Originals, ob es da war
+function vergleicheText(ro, gesagt) {
+  const teile = ro.split(/\s+/), soll = [], woher = [];
+  teile.forEach((t, i) => woerter(t).forEach((w) => { soll.push(w); woher.push(i); }));
+  const ist = woerter(gesagt), n = soll.length, m = ist.length;
+  const L = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = soll[i] === ist[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const da = new Array(n).fill(false);
+  for (let i = 0, j = 0; i < n && j < m;) if (soll[i] === ist[j]) { da[i] = true; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
+  const fehlend = da.filter((x) => !x).length;
+  return { woerter: teile.map((t, i) => ({ t, da: da.every((d, k) => woher[k] !== i || d) })), treffer: n - fehlend, n, verstanden: n > 0 && (fehlend === 0 || (n >= 5 && fehlend === 1)) };
+}
+let diktatUhr, gemeldet = null;
+function pruefeDiktat() {
+  const e = $("ergebnis"), text = $("diktat").value;
+  e.textContent = "";
+  if (!karte || !karte.ro || !text.trim()) return;
+  const v = vergleicheText(karte.ro, text);
+  if (karte.zeigeRo) for (const w of v.woerter) {
+    const s = document.createElement(w.da ? "span" : "b"); s.className = w.da ? "da" : "fehlt"; s.textContent = w.t; s.lang = "ro"; e.append(s, " ");
+  }
+  const m = document.createElement("div");
+  m.className = v.verstanden ? "gut" : "klein";
+  m.textContent = v.verstanden ? "Verstanden!" : karte.zeigeRo ? "Die unterstrichenen Wörter fehlen noch." : `${v.treffer} von ${v.n} Wörtern erkannt. Versuch es nochmal oder zeig die Lösung.`;
+  e.append(m);
+  if (v.verstanden && gemeldet !== karte.key) { gemeldet = karte.key; if (karte.verstanden) karte.verstanden(); }
+}
+$("diktat").addEventListener("input", () => { clearTimeout(diktatUhr); diktatUhr = setTimeout(pruefeDiktat, 600); });
+
+// ===============================================================
+//  Übungskarte zeichnen
+//  karte: {key, art, nr, basis, text, textRo, neben, ro, zeigeRo, ton, auto, ende (Uhr), ruf, mikro, diktat, partner, aktionen}
+// ===============================================================
+let karte = null, uhrTakt = 0;
+function meldung(t) { $("kMeldung").textContent = t; zeig("kMeldung", !!t); if (t && !karte) toast(t); }
+
+function zeichneKnoepfe() {
+  if (!karte) return;
+  const b = $("bAufnahme");
+  zeig("bAufnahme", karte.mikro);
+  b.textContent = aufnahme.laeuft ? "■ Aufnahme beenden" : aufnahme.wartet ? "Mikrofon startet ..." : aufnahme.url ? "● Neu aufnehmen" : "● Aufnehmen";
+  b.classList.toggle("laeuft", aufnahme.laeuft);
+  const hoerbar = aufnahme.url && !aufnahme.laeuft && (karte.zeigeRo || !karte.ro);
+  zeig("bVergleich", hoerbar);
+  $("bVergleich").textContent = karte.ton ? "▶ Original, dann du" : "▶ Deine Aufnahme";
+}
+function zeigeKarte(k) {
+  const neuerSatz = !karte || karte.key !== k.key, neuesBild = neuerSatz || karte.bild !== k.bild;
+  if (neuerSatz) { aufnahmeVerwerfen(); clearTimeout(diktatUhr); $("diktat").value = ""; gemeldet = null; }
+  if (neuesBild) { if (!aufnahme.laeuft) tonStopp(); meldung(""); }
+  if (k.zeigeRo && aufnahme.laeuft && neuesBild) aufnahmeStopp();      // Lösung kommt -> Aufnahme beenden und vergleichen
+  karte = k;
+  $("kArt").textContent = k.art; $("kNr").textContent = k.nr || "";
+  $("kBasis").textContent = k.basis || ""; zeig("kBasis", !!k.basis);
+  $("kText").textContent = k.text; $("kText").lang = k.textRo ? "ro" : "de";
+  $("kNeben").textContent = k.neben || ""; zeig("kNeben", !!k.neben);
+  zeig("kRuf", !!k.ruf); zeig("kTon", !!k.ton); zeig("kDiktat", !!k.diktat);
+  zeig("partner", !!k.partner);
+  if (k.partner && neuerSatz) {
+    $("pText").textContent = SATZ[k.partner].ro; $("pDe").textContent = SATZ[k.partner].de;
+    zeig("pText", false); zeig("pDe", false); zeig("pZeigen", true);
+  }
+  $("kAktionen").replaceChildren(...k.aktionen.map((a) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "knopf" + (a.zart ? " zart" : ""); b.textContent = a.t; b.addEventListener("click", a.f); return b; }));
+  clearInterval(uhrTakt);
+  const takt = () => { $("kUhr").textContent = Math.max(k.ende ? 1 : 0, Math.ceil((k.ende - Date.now()) / 1000)); };
+  zeig("kUhr", !!k.ende || !!k.fest);
+  if (k.ende) { takt(); uhrTakt = setInterval(takt, 200); } else if (k.fest) $("kUhr").textContent = k.fest;
+  zeichneKnoepfe(); pruefeDiktat();
+  zeigeSeite("karte");
+  if (neuesBild) {
+    scrollTo(0, 0);
+    if (k.auto && !aufnahme.laeuft && !(aufnahme.rec && aufnahme.rec.state !== "inactive")) {
+      if (k.zeigeRo && aufnahme.url && k.ton) vergleiche(); else hoer(k.auto);
+    }
+  }
+}
+$("bHoeren").addEventListener("click", () => hoer([karte.ton]));
+$("bLangsam").addEventListener("click", () => hoer([karte.ton], { tempo: 0.7 }));
+$("bAufnahme").addEventListener("click", () => { if (aufnahme.laeuft) aufnahmeStopp(); else if (!aufnahme.wartet) aufnahmeStart(); });
+$("bVergleich").addEventListener("click", () => vergleiche());
+$("pNochmal").addEventListener("click", () => hoer([karte.partner]));
+$("pZeigen").addEventListener("click", () => { zeig("pText", true); zeig("pDe", true); zeig("pZeigen", false); });
+
+// ===============================================================
+//  Runde. Gleiche Regeln wie auf der Box (include/sprechen.h). "zustand" hat dieselbe Form,
+//  egal ob er von der Box kommt oder hier auf dem Handy entsteht.
+// ===============================================================
+const heute = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+const lokal = (() => {
+  // gespeichert werden nur Kartennummern, Stufen und Tage
+  let s = null; try { s = JSON.parse(localStorage.getItem("sprech-stand")); } catch {}
+  if (!s || s.v !== 1) s = { v: 1, stand: {}, tag: 0, letzter: 0, serie: 0, runden: 0, ph: "fertig", pos: 0, sit: [], nh: 0, umb: [] };
+  let st = "ruhe", lauf = 0, ende = 0, wecker = 0;
+  const sichern = () => localStorage.setItem("sprech-stand", JSON.stringify(s));
+  const liste = () => s.ph === "umbau" ? s.umb : s.ph === "hoeren" ? s.sit.slice(0, s.nh) : s.sit;
+  function plane(extra) {
+    const h = heute(), g = (id) => s.stand[id];
+    let w = SIT.map((x) => x.id).filter((id) => g(id) && g(id).f <= h && g(id).z !== h).sort((a, b) => g(a).f - g(b).f);
+    w.push(...SIT.map((x) => x.id).filter((id) => !g(id)));
+    if (extra) w.push(...SIT.map((x) => x.id).filter((id) => !w.includes(id)).sort((a, b) => g(a).s - g(b).s || g(a).z - g(b).z));
+    w = w.slice(0, 5);
+    Object.assign(s, { tag: h, pos: 0, sit: w, nh: w.length, umb: [], ph: w.length ? "hoeren" : "fertig" });
+    sichern();
+  }
+  function setze(neu, sek) {
+    st = neu; clearTimeout(wecker); ende = sek ? Date.now() + sek * 1000 : 0;
+    if (sek) wecker = setTimeout(() => st === "denken" ? setze("sprich") : sprintWeiter(), sek * 1000);
+    if (!boxFuehrt()) zeichneRunde();
+  }
+  const stelle = () => s.ph === "hoeren" ? setze("hoeren") : s.ph === "sprint" ? (lauf = 0, setze("bereit")) : s.ph === "fertig" ? setze("ruhe") : setze("denken", s.ph === "umbau" ? 3 : 5);
+  function weiter() {
+    if (++s.pos >= liste().length) {
+      s.pos = 0;
+      if (s.ph === "hoeren") s.ph = "situation";
+      else if (s.ph === "situation") { s.umb = s.sit.slice(0, s.nh).flatMap((id) => SATZ[id].u.map((u) => u.id)); s.nu = s.umb.length; s.ph = "umbau"; }
+      else s.ph = "sprint";
+    }
+    sichern(); stelle();
+  }
+  function antwort(konnte) {
+    const id = liste()[s.pos], h = heute();
+    if (s.ph === "situation") {
+      const k = s.stand[id] ??= { s: 0, f: 0, z: 0 };
+      if (konnte) { if (k.z !== h && k.f <= h) { k.s = Math.min(5, k.s + 1); k.f = h + ABSTAND[k.s]; } }
+      else { k.s = 0; k.f = h + 1; if (s.pos < s.nh) s.sit.push(id); }
+      k.z = h;
+    } else if (!konnte && s.pos < s.nu) s.umb.push(id);
+    weiter();
+  }
+  function sprintWeiter() {
+    if (++lauf < 3) return setze("bereit");
+    const h = heute(); lauf = 0;
+    if (s.letzter !== h) { s.serie = s.letzter === h - 1 ? s.serie + 1 : 1; s.letzter = h; }
+    s.runden++; s.ph = "fertig"; s.pos = 0; sichern(); setze("bravo");
+  }
+  return {
+    zustand() {
+      if (st === "ruhe" && s.tag !== heute()) plane(false);
+      const z = { st, ph: s.ph, ende, offen: s.ph === "hoeren" ? s.nh : s.ph === "situation" ? s.sit.length - s.pos : 0,
+        serie: s.letzter >= heute() - 1 ? s.serie : 0, gesehen: Object.keys(s.stand).length, gesamt: SIT.length };
+      if (["hoeren", "denken", "sprich", "loesung"].includes(st)) Object.assign(z, { id: liste()[s.pos], i: s.pos + 1, n: liste().length });
+      if (st === "bereit" || st === "lauf") Object.assign(z, { thema: s.runden % KARTEN.sprint.length, i: lauf + 1, n: 3, sek: SPRINT[lauf] });
+      return z;
+    },
+    tipp() {
+      if (st === "ruhe") { if (s.ph === "fertig") plane(true); stelle(); }
+      else if (st === "hoeren") weiter();
+      else if (st === "denken") setze("sprich");
+      else if (st === "sprich") setze("loesung");
+      else if (st === "loesung") antwort(true);
+      else if (st === "bereit") setze("lauf", SPRINT[lauf]);
+      else if (st === "lauf") sprintWeiter();
+      else setze("ruhe");
+    },
+    nochmal() { if (st === "loesung") antwort(false); },
+    uhr() { setze("ruhe"); },
+    verstanden(id) { if ((st === "denken" || st === "sprich") && liste()[s.pos] === id) setze("loesung"); },
+    pause() { if (st !== "ruhe") { st = "ruhe"; clearTimeout(wecker); } },
+  };
+})();
+
+let box = null, boxAn = false;                       // letzter Zustand der Box, Box eingeschaltet?
+const boxDa = () => !!(client && client.connected && boxAn && box);
+const boxFuehrt = () => boxDa() && box.st !== "ruhe";
+const tu = (was, id) => {
+  if (!boxDa()) return was === "verstanden" ? lokal.verstanden(id) : lokal[was]();
+  sendeBefehl(was, id);
+};
+
+function zeichneRunde() {
+  if (tab !== "runde") return;
+  const vonBox = boxDa(), z = vonBox ? box : lokal.zustand();
+  const s = z.id ? SATZ[z.id] : null;
+  const q = (vonBox ? "b" : "l");
+  const ende = { t: vonBox ? "Runde unterbrechen" : "Runde unterbrechen", zart: true, f: () => tu("uhr") };
+  if (z.id && !s) { karte = null; zeigeSeite("start"); $("sTitel").textContent = "Neue Sätze"; $("sText").textContent = "Die Box kennt einen Satz, den diese Seite noch nicht hat. Schließ die Seite und öffne sie neu."; zeig("sLos", false); return; }
+
+  if (z.st === "ruhe" || z.st === "bravo") {
+    aufnahmeVerwerfen(); tonStopp(); clearInterval(uhrTakt); karte = null; $("diktat").value = "";
+    $("sSerie").textContent = z.serie ? (z.serie === 1 ? "1 Tag in Folge" : `${z.serie} Tage in Folge`) : "";
+    $("sGesamt").textContent = `${z.gesehen} von ${z.gesamt} Situationen geübt`;
+    const fertig = z.ph === "fertig";
+    $("sTitel").textContent = z.st === "bravo" ? "Bravo! Runde geschafft." : fertig ? "Heute geschafft" : z.offen === 1 ? "1 Situation wartet" : z.offen ? `${z.offen} Situationen warten` : z.ph === "umbau" ? "Umbauen wartet" : "Der Sprint wartet";
+    $("sText").textContent = vonBox ? "Starte an der Box oder hier. Die Seite folgt der Box." : "Du übst gerade ohne Box, der Fortschritt bleibt auf diesem Handy.";
+    $("sLos").textContent = z.st === "bravo" ? "Fertig" : fertig ? "Zusatzrunde starten" : "Runde starten";
+    zeig("sLos", true);
+    return zeigeSeite("start");
+  }
+  const nr = `${z.i} von ${z.n}`, key = `${q}-${z.ph}-${z.id || "sprint" + z.i}-${z.i}`;
+  if (z.st === "bereit" || z.st === "lauf") return zeigeKarte({
+    key, bild: z.st, art: "Sprint", nr, text: KARTEN.sprint[z.thema] || "Erzähl etwas.",
+    neben: z.st === "lauf" ? "Erzähl auf Rumänisch. Fehler sind egal." : ["Erzähl frei auf Rumänisch.", "Dasselbe nochmal, etwas schneller.", "Ein letztes Mal, nur 30 Sekunden."][z.i - 1],
+    ende: z.st === "lauf" ? z.ende : 0, fest: z.st === "bereit" ? z.sek : 0, mikro: z.st === "lauf",
+    aktionen: [{ t: z.st === "lauf" ? "Fertig" : "Los", f: () => tu("tipp") }, ende] });
+
+  const loesung = z.st === "loesung", hoeren = z.st === "hoeren";
+  const k = { key, bild: z.st, nr, ro: s.ro, art: hoeren ? "Hören und mitsprechen" : z.ph === "umbau" ? "Umbauen" : s.thema,
+    mikro: z.st !== "denken", diktat: z.st !== "denken", verstanden: () => tu("verstanden", z.id) };
+  if (hoeren || loesung) Object.assign(k, { text: s.ro, textRo: true, neben: s.de, zeigeRo: true, ton: s.id, auto: hoeren ? [s.id, s.id] : [s.id] });
+  else Object.assign(k, { text: s.de, basis: s.basis, ende: z.st === "denken" ? z.ende : 0, ruf: z.st === "sprich" });
+  k.aktionen = loesung ? [{ t: "Konnte ich", f: () => tu("tipp") }, { t: "Nochmal üben", zart: true, f: () => tu("nochmal") }, ende]
+    : [{ t: hoeren ? "Weiter" : z.st === "denken" ? "Gleich sprechen" : "Lösung zeigen", f: () => tu("tipp") }, ende];
+  zeigeKarte(k);
+}
+$("sLos").addEventListener("click", () => tu("tipp"));
+
+// ===============================================================
+//  Gespräch: feste Dialoge
+// ===============================================================
+let gespraech = null;                                // {g, i, loesung, ganz}
+KARTEN.gespraeche.forEach((g) => {
+  const b = document.createElement("button"); b.type = "button"; b.className = "knopf zart"; b.textContent = g.t;
+  b.addEventListener("click", () => { gespraech = { g, i: 1, loesung: false }; zeichneGespraech(); });
+  $("gListe").append(b);
+});
+function zeichneGespraech() {
+  if (tab !== "gespraech") return;
+  if (!gespraech) { karte = null; return zeigeSeite("gespraech"); }
+  const { g, i, loesung } = gespraech;
+  if (i >= g.z.length) {                             // am Schluss: alles am Stück
+    aufnahmeVerwerfen(); tonStopp(); karte = null; $("diktat").value = "";
+    $("gTitel").textContent = g.t;
+    $("gZeilen").replaceChildren(...g.z.map((z) => {
+      const d = document.createElement("div"); d.className = "zeile" + (z.p ? "" : " ich"); d.dataset.id = z.id;
+      const r = document.createElement("span"); r.lang = "ro"; r.textContent = z.ro;
+      const k = document.createElement("small"); k.textContent = z.de; d.append(r, k); return d; }));
+    return zeigeSeite("ganz");
+  }
+  const z = g.z[i], p = g.z[i - 1];
+  const k = { key: z.id, bild: loesung ? "loesung" : "sprich", art: g.t, nr: `${(i + 1) / 2} von ${g.z.length / 2}`, ro: z.ro, partner: p.id, mikro: true, diktat: true };
+  const ende = { t: "Gespräch beenden", zart: true, f: () => { gespraech = null; aufnahmeVerwerfen(); tonStopp(); zeichneGespraech(); } };
+  if (loesung) Object.assign(k, { text: z.ro, textRo: true, neben: z.de, zeigeRo: true, ton: z.id, auto: [z.id],
+    aktionen: [{ t: "Weiter", f: () => { gespraech.i += 2; gespraech.loesung = false; zeichneGespraech(); } }, ende] });
+  else Object.assign(k, { text: z.de, neben: "Antworte laut auf Rumänisch.", auto: [p.id],
+    verstanden: () => { gespraech.loesung = true; zeichneGespraech(); },
+    aktionen: [{ t: "Lösung zeigen", f: () => { gespraech.loesung = true; zeichneGespraech(); } }, ende] });
+  zeigeKarte(k);
+}
+$("gAlles").addEventListener("click", () => hoer(gespraech.g.z.map((z) => z.id), { vorher: (id) =>
+  document.querySelectorAll("#gZeilen .zeile").forEach((d) => { const an = d.dataset.id === id; d.classList.toggle("spielt", an); if (an) d.scrollIntoView({ block: "nearest" }); }) }));
+$("gZurueck").addEventListener("click", () => { gespraech = null; tonStopp(); zeichneGespraech(); });
+
+// ===============================================================
+//  Frei reden: fertiger Auftrag für eine KI-App (hier wird nichts gesendet)
+// ===============================================================
+const FREI = { "Café": "Wir sind in einem Café, du bist die Bedienung.", "Seine Familie": "Ich bin bei der Familie meines rumänischen Freundes zu Besuch, du bist seine Mutter.",
+  "Reise": "Ich reise durch Rumänien, du triffst mich im Zug.", "Mein Tag": "Wir sind befreundet und reden über meinen Tag." };
+function waehleFrei(name) {
+  [...$("fWahl").children].forEach((b) => b.classList.toggle("aktiv", b.textContent === name));
+  $("fText").textContent = `Du bist mein Gesprächspartner für Rumänisch. Ich bin Anfängerin, meine Muttersprache ist Deutsch. Rolle und Thema: ${FREI[name]} Sprich Rumänisch, langsam, in kurzen Sätzen mit höchstens 10 Wörtern, und stelle immer nur eine Frage. Warte auf meine Antwort. Wenn ich nicht weiterkomme, gib mir auf Deutsch einen kleinen Tipp, aber nicht gleich die Lösung. Unterbrich mich nicht bei kleinen Fehlern. Nach 10 Antworten beende das Gespräch und nenne mir auf Deutsch meine drei wichtigsten Fehler mit der richtigen Version. Fang jetzt an.`;
+}
+for (const n in FREI) { const b = document.createElement("button"); b.type = "button"; b.className = "knopf zart"; b.textContent = n; b.addEventListener("click", () => waehleFrei(n)); $("fWahl").append(b); }
+waehleFrei("Café");
+$("fKopieren").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("fText").textContent); toast("Kopiert. Jetzt in der KI-App einfügen."); }
+  catch { getSelection().selectAllChildren($("fText")); toast("Bitte den markierten Text von Hand kopieren."); }
+});
+
+// ===============================================================
+//  Alle Sätze
+// ===============================================================
+for (const t of KARTEN.themen) {
+  const d = document.createElement("details"), u = document.createElement("summary"); u.textContent = t.t; d.append(u);
+  for (const s of t.s) for (const x of [s, ...s.u]) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "satz" + (x === s ? "" : " umbau");
+    const r = document.createElement("span"); r.textContent = x.ro; r.lang = "ro";
+    const k = document.createElement("small"); k.textContent = x.de; k.lang = "de"; r.append(k); b.append(r);
+    b.addEventListener("click", () => hoer([x.id], { vorher: (id) => { document.querySelectorAll(".satz.spielt").forEach((e) => e.classList.remove("spielt")); if (id) b.classList.add("spielt"); } }));
+    d.append(b);
+  }
+  $("alle").append(d);
+}
+
+// ===============================================================
+//  Seiten
+// ===============================================================
+let tab = "runde";
+function zeigeSeite(name) { for (const v of ["box", "start", "karte", "gespraech", "ganz", "frei", "saetze"]) zeig("v-" + v, v === name); }
+function zeigeTab(name) {
+  if (tab !== name) { aufnahmeVerwerfen(); tonStopp(); clearInterval(uhrTakt); $("diktat").value = ""; karte = null; if (tab === "runde") lokal.pause(); }
+  tab = name;
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("aktiv", b.dataset.tab === name));
+  if (name === "runde") zeichneRunde(); else if (name === "gespraech") zeichneGespraech(); else zeigeSeite(name);
+  scrollTo(0, 0);
+}
+document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => zeigeTab(b.dataset.tab)));
+
+// ===============================================================
+//  Verbindung zur Box (MQTT, Ende-zu-Ende verschlüsselt wie in include/geheim.h).
+//  Gesendet wird nur: Befehl (tipp, nochmal, uhr, verstanden), Kartennummer, Zustandsnummer.
+// ===============================================================
+let cfg = null; try { cfg = JSON.parse(localStorage.getItem("lovebox-cfg")); } catch {}
+let client = null, aesKey = null, topicId = "", letzteNr = 0, antwortUhr = 0;
 const enc = new TextEncoder(), dec = new TextDecoder();
-const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
-const zuBase64 = (b) => btoa(String.fromCharCode(...b));
-const ausBase64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const saeubere = (k) => (k || "").toLowerCase().replace(/[^0-9a-f]/g, "");   // unsichtbare Zeichen vom Kopieren entfernen
+const topic = (n) => `lovebox/${topicId}/${n}`;
 
-// Nur Ziffern und a–f behalten: entfernt unsichtbare Zeichen, Leerzeichen usw.,
-// die beim Kopieren auf dem Handy manchmal mitkommen.
-const saeubere = (key) => (key || "").toLowerCase().replace(/[^0-9a-f]/g, "");
-
-async function leiteSchluesselAb(key) {
-  const a = await crypto.subtle.digest("SHA-256", enc.encode("lovebox-aes:" + key));
-  aesKey = await crypto.subtle.importKey("raw", a, "AES-GCM", false, ["encrypt", "decrypt"]);
+async function leiteAb(key) {
+  aesKey = await crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", enc.encode("lovebox-aes:" + key)), "AES-GCM", false, ["encrypt", "decrypt"]);
   const t = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode("lovebox-topic:" + key)));
-  topicId = hex(t.slice(0, 12));
+  topicId = [...t.slice(0, 12)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
-
 async function verschluesseln(text) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aesKey, enc.encode(text)));
-  const alles = new Uint8Array(12 + ct.length);   // [IV][Text+Prüfsumme]
-  alles.set(iv); alles.set(ct, 12);
-  return zuBase64(alles);
+  return btoa(String.fromCharCode(...iv, ...ct));
 }
-
 async function entschluesseln(b64) {
-  const roh = ausBase64(b64);
-  const klar = await crypto.subtle.decrypt({ name: "AES-GCM", iv: roh.slice(0, 12) }, aesKey, roh.slice(12));
-  return dec.decode(klar);
+  const roh = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  return dec.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: roh.slice(0, 12) }, aesKey, roh.slice(12)));
 }
-
-const topic = (name) => `lovebox/${topicId}/${name}`;
-
-function setStatus(text, klasse) {
-  $("status").querySelector("span").textContent = text;
-  $("status").className = "status " + (klasse || "");  // (entfernt auch "hidden")
+async function sendeBefehl(cmd, id) {
+  const n = letzteNr = Math.max(Date.now(), letzteNr + 1);
+  const b = { n, cmd, z: box.z }; if (id) b.id = id;
+  const text = await verschluesseln(JSON.stringify(b));
+  client.publish(topic("befehl"), text, { qos: 1 });
+  clearTimeout(antwortUhr); antwortUhr = setTimeout(() => toast("Die Box antwortet nicht. Ist sie an und im WLAN?"), 5000);
 }
-
-async function start() {
-  cfg.key = saeubere(cfg.key);
-  await leiteSchluesselAb(cfg.key);
-  $("kennung").textContent = topicId.slice(0, 6);
-  $("setup").classList.add("hidden");
-  $("haupt").classList.remove("hidden");
-  // Anrede und Gruß merken (Gruß-Vorschlag: "Dein <Name>")
-  $("anrede").value = localStorage.getItem("lovebox-anrede") ?? "";
-  $("gruss").value = localStorage.getItem("lovebox-gruss") ?? (cfg.name ? "Dein " + cfg.name : "");
-  zeichneVorschau();
-  zeichneVerlauf();
-  zeigeTab(localStorage.getItem("lovebox-tab") || "briefe");
-  zeigeSub(localStorage.getItem("lovebox-sub") || "uebersicht");
-  const lern = localStorage.getItem("lovebox-lernen");
-  if (lern) zeichneLernen(JSON.parse(lern));
-  setStatus("verbinde …");
-
-  client = mqtt.connect(cfg.host, {
-    clientId: "lovebox-app-" + Math.random().toString(16).slice(2, 10),
-    reconnectPeriod: 3000,
-  });
-
-  client.on("connect", () => {
-    setStatus("verbunden");
-    client.subscribe([topic("online"), topic("herz"), topic("gelesen"), topic("nachricht"), topic("lernen"), topic("antwort")]);
-    pruefeSenden(); pruefeNeuesWort();
-  });
-  client.on("offline", () => { setStatus("kein Internet", "off"); pruefeSenden(); });
-  client.on("error", (err) => setStatus("Fehler: " + err.message, "off"));
-
-  client.on("message", async (t, payload) => {
-    if (!payload.length) return;                       // gelöschte Nachricht
-    if (t === topic("online")) {
-      payload.toString() === "1" ? setStatus("Box ist an", "on") : setStatus("Box ist aus", "off");
-      return;
-    }
-    let text;
-    try { text = await entschluesseln(payload.toString()); }
-    catch { console.warn("Nachricht ließ sich nicht entschlüsseln", t); return; }
-    if (t === topic("antwort")) {
-      const a = JSON.parse(text);
-      const w = befehlWartend.get(a.n);
-      if (w) { clearTimeout(w.t); befehlWartend.delete(a.n); w.resolve(a); }
-    } else if (t === topic("lernen")) {
-      localStorage.setItem("lovebox-lernen", text);
-      zeichneLernen(JSON.parse(text));
-    } else if (t === topic("herz")) {
-      const h = JSON.parse(text);
-      const alt = Number(localStorage.getItem("lovebox-herzN") || 0);
-      $("herzN").textContent = h.n === 1 ? "1 Herz" : `${h.n} Herzen`;
-      $("herzZeit").textContent = "zuletzt " + wann(h.t);
-      if (h.n > alt) herzenSteigenAuf(Math.min(h.n - alt, 5));  // neue Herzen seit dem letzten Öffnen
-      localStorage.setItem("lovebox-herzN", h.n);
-    } else if (t === topic("gelesen")) {
-      gelesen = JSON.parse(text);
-      localStorage.setItem("lovebox-gelesen", text);
-      zeichneVerlauf();
-    } else if (t === topic("nachricht")) {
-      const m = JSON.parse(text);
-      if (m.id && !verlauf.some((v) => v.id === m.id)) { verlauf.unshift(m); speichereVerlauf(); }
-    }
-  });
+function status() {
+  const s = $("status"), v = client && client.connected;
+  s.classList.toggle("an", boxDa());
+  s.querySelector("span").textContent = !cfg ? "ohne Box" : !v ? "verbinde ..." : boxDa() ? "Box verbunden" : "Box ist aus";
 }
-
-// ===============================================================
-//  Brief schreiben & einwerfen
-// ===============================================================
-// Der Brief besteht aus Anrede, Text und Gruß. Genau so, Zeile für Zeile, steht er auf der Box.
-function briefText() {
-  return [$("anrede").value, $("text").value, $("gruss").value].map(fuerDisplay).filter(Boolean).join("\n");
+let fuehrte = false;
+function boxNeu() {
+  status();
+  const f = boxFuehrt();
+  if (f && !fuehrte) { lokal.pause(); if (tab !== "runde") { fuehrte = f; return zeigeTab("runde"); } }   // Box startet -> Seite springt mit
+  fuehrte = f;
+  if ($("v-box").classList.contains("weg")) zeichneRunde();
 }
-
-// Bricht den Text so um wie die Box (9x15-Schrift: 13 Zeichen pro Zeile, 3 Zeilen pro Seite)
-const BOX_SPALTEN = 13, BOX_ZEILEN = 3;
-function boxSeiten(text) {
-  const zeilen = [];
-  for (const absatz of text.split("\n")) {
-    let zeile = "";
-    for (const wort of absatz.split(/\s+/).filter(Boolean)) {
-      const probe = zeile ? zeile + " " + wort : wort;
-      if ([...probe].length <= BOX_SPALTEN) zeile = probe;
-      else { if (zeile) zeilen.push(zeile); zeile = wort; }
-    }
-    if (zeile) zeilen.push(zeile);
-  }
-  if (!zeilen.length) zeilen.push("");
-  const seiten = [];
-  for (let i = 0; i < zeilen.length; i += BOX_ZEILEN) seiten.push(zeilen.slice(i, i + BOX_ZEILEN));
-  return seiten;
+async function verbinde() {
+  if (client) client.end(true);
+  client = null; box = null; boxAn = false;
+  if (!cfg) return status();
+  await leiteAb(saeubere(cfg.key));
+  $("kennung").textContent = "Box-Kennung: " + topicId.slice(0, 6);
+  const c = client = mqtt.connect(cfg.host || SERVER, { clientId: "sprechen-" + Math.random().toString(16).slice(2, 10), reconnectPeriod: 3000, keepalive: 30 });
+  c.on("connect", () => { status(); c.subscribe([topic("online"), topic("runde")]); });
+  c.on("close", () => { if (c === client) { box = null; boxNeu(); } });
+  c.on("error", () => status());
+  let reihe = Promise.resolve();                      // Entschlüsseln dauert unterschiedlich lang: Reihenfolge behalten
+  c.on("message", (t, daten, paket) => { reihe = reihe.then(async () => {
+    if (c !== client || !daten.length) return;
+    if (t === topic("online")) { boxAn = daten.toString() === "1"; return boxNeu(); }
+    let z; try { z = JSON.parse(await entschluesseln(daten.toString())); } catch { return; }
+    const alt = paket.retain ? Math.max(0, Date.now() / 1000 - z.t) : 0;   // beim Dazukommen: schon vergangene Zeit abziehen
+    if (z.sek) z.ende = Date.now() + (z.sek - alt) * 1000;
+    clearTimeout(antwortUhr);
+    box = z; boxNeu();
+  }); });
 }
-
-function zeichneVorschau() {
-  const text = briefText();
-  const seiten = boxSeiten(text);
-  $("oleds").innerHTML = "";
-  if (text) seiten.forEach((z, i) => {
-    const d = document.createElement("div");
-    d.className = "oled";
-    const kopf = document.createElement("div");
-    kopf.className = "kopf";
-    kopf.innerHTML = `<span></span><span>${seiten.length > 1 ? `${i + 1}/${seiten.length}` : ""}</span>`;
-    kopf.firstChild.textContent = "von " + (cfg ? cfg.name : "");
-    d.append(kopf);
-    z.forEach((l) => { const e = document.createElement("div"); e.className = "z"; e.textContent = [...l].slice(0, BOX_SPALTEN).join(""); d.append(e); });
-    $("oleds").append(d);
-  });
-  const n = text.length;
-  $("zaehler").textContent = `${n}/240`;
-  $("zaehler").style.color = n > 240 ? "var(--rose)" : "";
-  $("seiten").textContent = text ? (seiten.length === 1 ? "1 Seite auf der Box" : `${seiten.length} Seiten auf der Box`) : "";
-  $("vorschauSeiten").textContent = "";
-  $("senden").disabled = !text || n > 240 || !client || !client.connected;
-}
-function pruefeSenden() { zeichneVorschau(); }
-
-["text", "anrede", "gruss"].forEach((id) => $(id).addEventListener("input", pruefeSenden));
-$("anrede").addEventListener("change", () => localStorage.setItem("lovebox-anrede", $("anrede").value));
-$("gruss").addEventListener("change", () => localStorage.setItem("lovebox-gruss", $("gruss").value));
-
-document.querySelectorAll("#brief .zeichen button").forEach((b) =>
-  b.addEventListener("click", () => {
-    const ta = document.activeElement && ["text", "anrede", "gruss"].includes(document.activeElement.id) ? document.activeElement : $("text");
-    const s0 = ta.selectionStart, e0 = ta.selectionEnd;
-    ta.value = ta.value.slice(0, s0) + b.textContent + ta.value.slice(e0);
-    ta.selectionStart = ta.selectionEnd = s0 + b.textContent.length;
-    ta.focus(); pruefeSenden();
-  }));
-
-// Das Display der Box kennt nur lateinische Buchstaben (inkl. ă â î ș ț ä ö ü ß). Anführungszeichen,
-// Gedankenstriche, Emojis usw. kann es nicht zeigen. Darum wandeln wir sie vor dem Senden um.
-function fuerDisplay(t) {
-  const ersatz = { "“": '"', "”": '"', "„": '"', "‘": "'", "’": "'", "‚": "'", "–": "-", "—": "-", "…": "...",
-    "€": "EUR", "❤": "<3", "♥": "<3", "ş": "ș", "ţ": "ț", "Ş": "Ș", "Ţ": "Ț" };
-  t = [...t].map((c) => ersatz[c] ?? c).join("");
-  return t.replace(/[^\n\u0020-\u017F\u0218-\u021B]/gu, "").replace(/ {2,}/g, " ").trim();
-}
-
-$("senden").addEventListener("click", async () => {
-  localStorage.setItem("lovebox-anrede", $("anrede").value);
-  localStorage.setItem("lovebox-gruss", $("gruss").value);
-  const sauber = briefText();
-  if (!sauber) { alert("Dieser Text enthält nur Zeichen, die die Box nicht anzeigen kann."); return; }
-  const nachricht = { id: String(Date.now()), von: cfg.name, text: sauber };
-  $("senden").disabled = true;
-  $("text").blur();  // Tastatur zu, damit man die Animation sieht
-  // retain: true -> der Briefkasten hebt den Brief auf, falls die Box gerade aus ist
-  const geheimtext = await verschluesseln(JSON.stringify(nachricht));
-  client.publish(topic("nachricht"), geheimtext, { qos: 1, retain: true }, async (err) => {
-    if (err) { alert("Senden hat nicht geklappt: " + err.message); pruefeSenden(); return; }
-    await briefFliegt();
-    nachricht.t = Math.floor(Date.now() / 1000);
-    verlauf = verlauf.filter((v) => v.id !== nachricht.id);
-    verlauf.unshift(nachricht); speichereVerlauf();
-    $("text").value = ""; pruefeSenden();   // Anrede und Gruß bleiben stehen
-    $("brief").classList.remove("weg");
-  });
+$("status").addEventListener("click", () => {
+  if (!$("v-box").classList.contains("weg")) return zeigeTab("runde");
+  aufnahmeVerwerfen(); tonStopp(); karte = null; lokal.pause();
+  $("schluessel").value = ""; zeig("trennen", !!cfg); zeig("touchtest", boxDa()); zeigeSeite("box");
 });
-
-// ===============================================================
-//  Animationen
-// ===============================================================
-const warte = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// Brief faltet sich zum Umschlag und fliegt in den Briefkasten
-async function briefFliegt() {
-  const kasten = $("kasten");
-  if (wenigBewegung) { kasten.classList.add("voll"); return; }
-
-  window.scrollTo({ top: 0, behavior: "smooth" });
-  await warte(250);
-
-  const brief = $("brief").getBoundingClientRect();
-  const schlitz = $("schlitz").getBoundingClientRect();
-  const umschlag = $("umschlagVorlage").content.firstElementChild.cloneNode(true);
-  document.body.append(umschlag);
-
-  const startX = brief.left + brief.width / 2 - 60, startY = brief.top + brief.height / 2 - 40;
-  const zielX = schlitz.left + schlitz.width / 2 - 60, zielY = schlitz.top - 40;
-
-  // 1) Brief verschwindet, Umschlag erscheint (Klappe offen)
-  $("brief").classList.add("weg");
-  await umschlag.animate([
-    { transform: `translate(${startX}px, ${startY}px) scale(1.6)`, opacity: 0 },
-    { transform: `translate(${startX}px, ${startY}px) scale(1.3)`, opacity: 1 },
-  ], { duration: 300, easing: "ease-out", fill: "forwards" }).finished;
-
-  // 2) Klappe schließt sich
-  umschlag.classList.add("zu");
-  await warte(380);
-
-  // 3) Flug zum Schlitz (im Bogen), dann hineinrutschen
-  await umschlag.animate([
-    { transform: `translate(${startX}px, ${startY}px) scale(1.3) rotate(0deg)` },
-    { transform: `translate(${(startX + zielX) / 2 + 30}px, ${Math.min(startY, zielY) - 30}px) scale(.8) rotate(-8deg)`, offset: .6 },
-    { transform: `translate(${zielX}px, ${zielY}px) scale(.5) rotate(0deg)` },
-  ], { duration: 700, easing: "cubic-bezier(.45,0,.3,1)", fill: "forwards" }).finished;
-
-  await umschlag.animate([
-    { transform: `translate(${zielX}px, ${zielY}px) scale(.5)`, clipPath: "inset(0 0 0 0)" },
-    { transform: `translate(${zielX}px, ${zielY + 40}px) scale(.5)`, clipPath: "inset(0 0 100% 0)" },
-  ], { duration: 300, easing: "ease-in", fill: "forwards" }).finished;
-  umschlag.remove();
-
-  // 4) Briefkasten wackelt, Fähnchen geht hoch
-  kasten.classList.remove("wackeln"); void kasten.offsetWidth;
-  kasten.classList.add("wackeln", "voll");
-  await warte(300);
-}
-
-// Kleine Herzen steigen aus dem Briefkasten auf
-function herzenSteigenAuf(anzahl) {
-  if (wenigBewegung) return;
-  const kasten = $("kasten");
-  for (let i = 0; i < anzahl; i++) {
-    setTimeout(() => {
-      const h = document.createElement("span");
-      h.className = "herzchen";
-      h.textContent = "♥";
-      h.style.left = `calc(50% + ${Math.round(Math.random() * 40 - 20)}px)`;
-      h.style.top = "40px";
-      h.style.setProperty("--dx", `${Math.round(Math.random() * 60 - 30)}px`);
-      kasten.append(h);
-      setTimeout(() => h.remove(), 1700);
-    }, i * 250);
-  }
-}
-
-// ===============================================================
-//  Tabs
-// ===============================================================
-function zeigeTab(name) {
-  $("tabBriefe").classList.toggle("hidden", name !== "briefe");
-  $("tabLernen").classList.toggle("hidden", name !== "lernen");
-  $("tabBtnBriefe").classList.toggle("aktiv", name === "briefe");
-  $("tabBtnLernen").classList.toggle("aktiv", name === "lernen");
-  localStorage.setItem("lovebox-tab", name);
-}
-$("tabBtnBriefe").addEventListener("click", () => zeigeTab("briefe"));
-$("tabBtnLernen").addEventListener("click", () => zeigeTab("lernen"));
-
-// ===============================================================
-//  Lernfortschritt (kommt verschlüsselt von der Box)
-// ===============================================================
-const tageSeit1970 = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
-const punkte = (b) => "●".repeat(b) + "○".repeat(5 - b);
-
-function wannTag(tag) {
-  if (!tag) return "noch nie";
-  const diff = tageSeit1970() - tag;
-  return diff === 0 ? "heute" : diff === 1 ? "gestern" : `vor ${diff} Tagen`;
-}
-
-function kartenListe(ul, karten, mitAussprache) {
-  ul.innerHTML = "";
-  if (!karten.length) { ul.innerHTML = '<li class="leer">Noch keine.</li>'; return; }
-  for (const k of karten) {
-    const li = document.createElement("li");
-    li.innerHTML = `<div class="zeile"><span class="ro"></span><span class="punkte">${punkte(k.b)}</span></div>
-      <div class="de"></div>${mitAussprache ? '<div class="p"></div>' : ""}`;
-    li.querySelector(".ro").textContent = k.ro.replace("{x}", "…");
-    li.querySelector(".de").textContent =
-      `${k.de.replace("{x}", "…")} · ${k.o}× gewusst, ${k.f}× nochmal · ${wannTag(k.l)}`;
-    if (mitAussprache) li.querySelector(".p").textContent = k.p;
-    ul.append(li);
-  }
-}
-
-let lernD = null;           // zuletzt empfangene Zusammenfassung der Box
-function zeichneLernen(d) {
-  if (d.v !== 2) return;                       // alte Datenform ignorieren
-  $("lSerie").textContent = d.serie || 0;
-  $("lWoche").textContent = `Woche ${d.woche} von 24`;
-  $("lThema").textContent = d.thema || "–";
-  $("lOk").textContent = d.ok; $("lFail").textContent = d.fail; $("lOffen").textContent = d.offen;
-  const gesehen = d.boxen.reduce((a, b) => a + b, 0);
-  const sicher = d.boxen[3] + d.boxen[4];
-  $("lBalken").style.width = `${Math.round((gesehen / d.gesamt) * 100)}%`;
-  $("lGesamt").textContent = `${gesehen} von ${d.gesamt} Sätzen angefangen · ${sicher} sitzen sicher`;
-  $("lMission").textContent = d.mission || "";
-  $("lMissionBox").classList.toggle("hidden", !d.mission);
-
-  // Wochen-Übersicht
-  const wo = $("lWochen"); wo.innerHTML = "";
-  d.wochen.forEach(([gesamt, geseh, sich], i) => {
-    const e = document.createElement("div");
-    if (i + 1 === d.woche) e.className = "jetzt";
-    e.innerHTML = `<span>${i + 1}</span><i style="height:${gesamt ? Math.round(geseh / gesamt * 100) : 0}%"></i><b style="height:${gesamt ? Math.round(sich / gesamt * 100) : 0}%"></b>`;
-    wo.append(e);
-  });
-  // Verteilung auf die 5 Stufen
-  const farben = ["#e3b8ae", "#d9a198", "#cf8a7e", "#c0675a", "#7b9a6c"];
-  $("lBoxen").innerHTML = d.boxen.map((n, i) => n ? `<i style="width:${n / Math.max(1, gesehen) * 100}%;background:${farben[i]}" title="Stufe ${i + 1}: ${n}"></i>` : "").join("");
-
-  kartenListe($("lWackelt"), d.wackelt, true);
-  kartenListe($("lNeu"), d.neu, false);
-  kartenListe($("lKann"), d.sicher, false);
-  $("lStand").textContent = "Stand: " + wann(d.t);
-  lernD = d;
-  zeichneHeute(d);
-  zeichneWochenChips(d);
-  zeichneMehr(d);
-}
-
-
-// ===============================================================
-//  Lernen: Unterbereiche
-// ===============================================================
-function zeigeSub(name) {
-  for (const n of ["uebersicht", "heute", "woerter", "mehr"]) $("sub-" + n).classList.toggle("hidden", n !== name);
-  document.querySelectorAll("#subNav button").forEach((b) => b.classList.toggle("aktiv", b.dataset.sub === name));
-  localStorage.setItem("lovebox-sub", name);
-  if (name === "woerter" && lernD && !wGewaehlt) waehleWoche(lernD.woche);
-}
-document.querySelectorAll("#subNav button").forEach((b) => b.addEventListener("click", () => zeigeSub(b.dataset.sub)));
-
-let toastTimer = null;
-function toast(text) {
-  const t = $("toast");
-  t.textContent = text; t.classList.add("da");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("da"), 3200);
-}
-
-// ===============================================================
-//  Befehle an die Box (verschlüsselt, mit steigender Nummer)
-// ===============================================================
-const befehlWartend = new Map();
-let letzteBefehlsNr = 0;
-async function befehl(obj, wartenMs = 10000) {
-  if (!client || !client.connected) throw new Error("Keine Verbindung zum Briefkasten");
-  const n = Math.max(Date.now(), letzteBefehlsNr + 1); letzteBefehlsNr = n;
-  const geheim = await verschluesseln(JSON.stringify({ ...obj, n }));
-  return new Promise((resolve, reject) => {
-    const t = setTimeout(() => { befehlWartend.delete(n); reject(new Error("Die Box antwortet nicht. Ist sie an und hat sie WLAN?")); }, wartenMs);
-    befehlWartend.set(n, { resolve, t });
-    client.publish(topic("befehl"), geheim, { qos: 1 });
-  });
-}
-
-// ===============================================================
-//  Aussprache-Hilfe (gleiche Regeln wie tools/aussprache.py auf dem Rechner)
-//  ohne Betonung: ă=ö, â/î=ü, ș=sch, ț=ts, c vor e/i=tsch, ß=stimmloses s
-// ===============================================================
-const AUSN = { e: "je", este: "jeßte", ești: "jeschti", eu: "jeu", ea: "ja", ei: "jej", el: "el", ele: "ele", și: "schi", iar: "jar", ce: "tsche", ai: "ai", are: "are", unde: "unde" };
-const VOK = "aăâeiîou";
-function ausspracheWort(w) {
-  const wl = w.toLowerCase();
-  if (AUSN[wl]) return AUSN[wl];
-  const out = []; const n = wl.length;
-  for (let i = 0; i < n;) {
-    const c = wl[i], nxt = wl[i + 1] || "", nxt2 = wl[i + 2] || "";
-    if ((c === "c" || c === "g") && nxt && "ei".includes(nxt)) {
-      const weich = c === "c" ? "tsch" : "dsch";
-      if (nxt2 && VOK.includes(nxt2) && !"ei".includes(nxt2)) { out.push(weich); i += 2; continue; }
-      out.push(weich); i += 1; continue;
-    }
-    if (c === "c" && nxt === "h" && nxt2 && "ei".includes(nxt2)) { out.push("k"); i += 2; continue; }
-    if (c === "g" && nxt === "h" && nxt2 && "ei".includes(nxt2)) { out.push("g"); i += 2; continue; }
-    if (c === "s" && nxt === "c" && nxt2 && "ei".includes(nxt2)) { out.push("schtsch"); i += 3; continue; }
-    if (c === "c") out.push("k");
-    else if (c === "g") out.push("g");
-    else if (c === "ș" || c === "ş") out.push("sch");
-    else if (c === "ț" || c === "ţ") out.push("ts");
-    else if (c === "ă") out.push("ö");
-    else if (c === "â" || c === "î") out.push("ü");
-    else if (c === "s") out.push(i === 0 || VOK.includes(wl[i - 1]) ? "ß" : "s");
-    else if (c === "z") out.push("s");
-    else if (c === "j") out.push("zh");
-    else if (c === "v") out.push("w");
-    else if (c === "x") out.push("ks");
-    else if (c === "e" && i === 0 && nxt && !"ăâî".includes(nxt)) out.push("je");
-    else out.push(c);
-    i++;
-  }
-  let r = out.join("");
-  r = r.replace(/(?<![aeiouöü])ia/g, "ja").replace(/(?<![aeiouöü])ie/g, "je").replace(/(?<![aeiouöü])io/g, "jo").replace(/(?<![aeiouöü])iu/g, "ju");
-  r = r.replace(/ea/g, "ja").replace(/oi/g, "oj").replace(/ii/g, "i").replace(/üi/g, "üj");
-  return r;
-}
-function aussprache(text) {
-  return (text.match(/[A-Za-zăâîșțĂÂÎȘȚşţ-]+|[^\sA-Za-zăâîșțĂÂÎȘȚşţ]+|\s+/g) || [])
-    .map((t) => /^[A-Za-zăâîșțĂÂÎȘȚşţ-]/.test(t) ? t.split("-").map(ausspracheWort).join("-") : /^\s+$/.test(t) ? " " : "")
-    .join("").replace(/\s+/g, " ").trim();
-}
-
-// ===============================================================
-//  Lernen: Heute
-// ===============================================================
-const punkteHtml = (b) => (b ? punkte(b) : "–");
-
-function zeichneHeute(d) {
-  const liste = d.heute || [];
-  const neu = liste.filter((k) => k.n).length;
-  $("hZusammen").textContent = liste.length
-    ? `${liste.length} Sätze geübt, davon ${neu} neu. Greif sie heute Abend im Gespräch auf.`
-    : "Heute wurde noch nichts geübt.";
-  const ul = $("hListe"); ul.innerHTML = "";
-  if (!liste.length) { ul.innerHTML = '<li class="leer">Sobald sie auf der Box lernt, erscheinen die Sätze hier.</li>'; return; }
-  for (const k of liste) {
-    const li = document.createElement("li");
-    li.innerHTML = '<div class="zeile"><span class="ro"></span><span class="badges"></span></div><div class="de"></div><div class="p"></div>';
-    li.querySelector(".ro").textContent = k.ro;
-    li.querySelector(".de").textContent = k.de;
-    li.querySelector(".p").textContent = "[" + k.p + "]";
-    const b = li.querySelector(".badges");
-    if (k.n) b.insertAdjacentHTML("beforeend", '<span class="badge neu">NEU</span> ');
-    b.insertAdjacentHTML("beforeend", k.r === 1 ? '<span class="badge ok">gewusst</span>' : k.r === 0 ? '<span class="badge nochmal">nochmal</span>' : "");
-    ul.append(li);
-  }
-}
-
-// ===============================================================
-//  Lernen: Wörter (alle 24 Wochen und eigene Wörter)
-// ===============================================================
-let wGewaehlt = null;
-const wCache = {};
-
-function zeichneWochenChips(d) {
-  const box = $("wChips"); box.innerHTML = "";
-  const mk = (w, text) => {
-    const b = document.createElement("button");
-    b.textContent = text;
-    if (w === d.woche) b.classList.add("jetzt");
-    if (w > d.woche) b.classList.add("gesperrt");
-    if (w === wGewaehlt) b.classList.add("gewaehlt");
-    b.addEventListener("click", () => waehleWoche(w));
-    box.append(b);
-  };
-  for (let w = 1; w <= 24; w++) mk(w, String(w));
-  mk(0, "Eigene" + (d.eigene ? ` (${d.eigene})` : ""));
-}
-
-async function waehleWoche(w, neuLaden = false) {
-  wGewaehlt = w;
-  if (lernD) zeichneWochenChips(lernD);
-  const banner = $("wBanner"), liste = $("wListe");
-  banner.innerHTML = ""; $("wZusammen").textContent = "";
-  if (neuLaden) delete wCache[w];
-  if (!wCache[w]) {
-    liste.innerHTML = '<li class="leer">lade …</li>';
-    try { wCache[w] = await befehl({ cmd: "deck", w }); }
-    catch (e) { liste.innerHTML = ""; banner.innerHTML = ""; const d = document.createElement("div"); d.className = "banner"; d.textContent = e.message; banner.append(d); return; }
-  }
-  if (wGewaehlt !== w) return;                      // inzwischen eine andere Woche gewählt
-  zeichneWoche(wCache[w]);
-}
-
-function zeichneWoche(a) {
-  const w = a.w, liste = $("wListe"), banner = $("wBanner");
-  const karten = a.karten || [];
-  const gesehen = karten.filter((k) => k.b > 0).length;
-  const sicher = karten.filter((k) => k.b >= 4).length;
-  $("wZusammen").textContent = w === 0
-    ? `${karten.length} eigene Wörter`
-    : `${karten.length} Sätze · ${gesehen} schon gesehen · ${sicher} sitzen sicher`;
-  banner.innerHTML = "";
-  if (w > a.aktuell) {
-    const tage = (w - a.aktuell) * 7;
-    const d = document.createElement("div");
-    d.className = "banner";
-    d.innerHTML = `<b>Noch gesperrt.</b> Die Box schaltet diese Woche in etwa ${tage} Tagen frei. Lernt sie schnell, kannst du sie jetzt freigeben.<br>`;
-    const k = document.createElement("button");
-    k.className = "knopf"; k.textContent = `Bis Woche ${w} freischalten`;
-    k.addEventListener("click", async () => {
-      k.disabled = true;
-      try { await befehl({ cmd: "woche", d: w - a.aktuell }); Object.keys(wCache).forEach((x) => delete wCache[x]); toast(`Freigeschaltet bis Woche ${w}`); waehleWoche(w, true); }
-      catch (e) { toast(e.message); k.disabled = false; }
-    });
-    d.append(k); banner.append(d);
-  }
-  liste.innerHTML = "";
-  if (!karten.length) { liste.innerHTML = '<li class="leer">' + (w === 0 ? "Noch keine eigenen Wörter. Du kannst sie unter „Mehr“ hinzufügen." : "Keine Karten.") + "</li>"; return; }
-  for (const k of karten) {
-    const li = document.createElement("li");
-    li.innerHTML = '<div class="zeile"><span class="ro"></span><span class="punkte"></span></div><div class="de"></div><div class="p"></div>';
-    li.querySelector(".ro").textContent = k.ro;
-    li.querySelector(".punkte").textContent = k.b ? punkte(k.b) : "";
-    if (!k.b) li.querySelector(".zeile").insertAdjacentHTML("beforeend", '<span class="badge">noch nicht gesehen</span>');
-    li.querySelector(".de").textContent = k.b ? `${k.de} · ${k.o}× gewusst, ${k.f}× nochmal · ${wannTag(k.l)}` : k.de;
-    li.querySelector(".p").textContent = "[" + k.p + "]";
-    if (w === 0) {
-      const l = document.createElement("button");
-      l.className = "aktion"; l.textContent = "Löschen";
-      l.addEventListener("click", async () => {
-        if (!confirm("Dieses Wort löschen?")) return;
-        try { await befehl({ cmd: "weg", i: k.i }); delete wCache[0]; toast("Gelöscht"); waehleWoche(0, true); } catch (e) { toast(e.message); }
-      });
-      li.append(l);
-    }
-    liste.append(li);
-  }
-}
-
-// ===============================================================
-//  Lernen: Mehr (Tempo, Woche freischalten, eigene Wörter)
-// ===============================================================
-let tempo = 5, tempoTimer = null;
-function zeichneMehr(d) {
-  if (!tempoTimer) tempo = d.neuTag || 5;
-  $("tempoWert").textContent = tempo;
-  const gesehen = d.boxen.reduce((a, b) => a + b, 0);
-  const rest = Math.max(0, d.gesamt - gesehen);
-  const tage = Math.ceil(rest / tempo);
-  $("tempoInfo").textContent = rest
-    ? `Noch ${rest} neue Sätze. Bei ${tempo} pro Tag ist sie in etwa ${tage} Tagen (${Math.ceil(tage / 7)} Wochen) mit allem durch. Mehr als 8 pro Tag bedeutet mehr Wiederholungen, bis ca. 20 Karten am Tag sind es 10 bis 15 Minuten.`
-    : "Alle Sätze sind angefangen.";
-  $("wocheVor").disabled = d.woche >= 24;
-  $("wocheVor").textContent = d.woche >= 24 ? "Alle Wochen sind frei" : `Woche ${d.woche + 1} jetzt freischalten`;
-}
-function tempoAendern(delta) {
-  tempo = Math.max(1, Math.min(20, tempo + delta));
-  $("tempoWert").textContent = tempo;
-  if (lernD) zeichneMehr(lernD);
-  clearTimeout(tempoTimer);
-  tempoTimer = setTimeout(async () => {
-    try { await befehl({ cmd: "tempo", k: tempo }); toast(`${tempo} neue Wörter pro Tag`); }
-    catch (e) { toast(e.message); }
-    tempoTimer = null;
-  }, 700);
-}
-$("tempoMinus").addEventListener("click", () => tempoAendern(-1));
-$("tempoPlus").addEventListener("click", () => tempoAendern(1));
-$("wocheVor").addEventListener("click", async () => {
-  $("wocheVor").disabled = true;
-  try { const a = await befehl({ cmd: "woche", d: 1 }); Object.keys(wCache).forEach((x) => delete wCache[x]); toast(`Woche ${a.woche} ist freigeschaltet`); }
-  catch (e) { toast(e.message); $("wocheVor").disabled = false; }
+$("boxForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const key = saeubere($("schluessel").value);
+  if (key.length !== 32) return toast(`Der Schlüssel hat 32 Zeichen (0-9, a-f). Erkannt: ${key.length}.`);
+  cfg = { key, host: SERVER }; localStorage.setItem("lovebox-cfg", JSON.stringify(cfg));
+  $("schluessel").value = "";
+  verbinde(); zeigeTab("runde");
 });
-
-// Eigenes Wort
-let pronVonHand = false;
-function pruefeNeuesWort() {
-  $("nSenden").disabled = !($("nDe").value.trim() && $("nRo").value.trim()) || !client || !client.connected;
-}
-$("nRo").addEventListener("input", () => { if (!pronVonHand) $("nPron").value = aussprache($("nRo").value); pruefeNeuesWort(); });
-$("nPron").addEventListener("input", () => { pronVonHand = $("nPron").value !== aussprache($("nRo").value); });
-$("nDe").addEventListener("input", pruefeNeuesWort);
-document.querySelectorAll("#nZeichen button").forEach((b) => b.addEventListener("click", () => {
-  const f = $("nRo"), s0 = f.selectionStart ?? f.value.length, e0 = f.selectionEnd ?? s0;
-  f.value = f.value.slice(0, s0) + b.textContent + f.value.slice(e0);
-  f.selectionStart = f.selectionEnd = s0 + b.textContent.length; f.focus();
-  f.dispatchEvent(new Event("input"));
-}));
-$("nSenden").addEventListener("click", async () => {
-  const ro = fuerDisplay($("nRo").value), de = fuerDisplay($("nDe").value), p = fuerDisplay($("nPron").value);
-  if (!ro || !de) { toast("Bitte Deutsch und Rumänisch ausfüllen"); return; }
-  if (ro.length > 56 || de.length > 56) { toast("Maximal 56 Zeichen pro Satz"); return; }
-  $("nSenden").disabled = true;
-  try {
-    const a = await befehl({ cmd: "neu", ro, de, p });
-    if (!a.ok) throw new Error("Die Box hat das Wort nicht angenommen (zu viele eigene Wörter?)");
-    $("nRo").value = ""; $("nDe").value = ""; $("nPron").value = ""; pronVonHand = false;
-    delete wCache[0]; toast("Hinzugefügt. Es kommt als Nächstes dran.");
-  } catch (e) { toast(e.message); }
-  pruefeNeuesWort();
-});
-
-// ===============================================================
-//  Verlauf der Briefe
-// ===============================================================
-const ICON_ZU = '<svg viewBox="0 0 26 18"><rect x="1" y="1" width="24" height="16" rx="2" fill="none" stroke="#b8a892" stroke-width="1.5"/><path d="M1.5 2 13 10.5 24.5 2" fill="none" stroke="#b8a892" stroke-width="1.5"/></svg>';
-const ICON_OFFEN = '<svg viewBox="0 0 26 22"><path d="M1 9v11h24V9" fill="none" stroke="#7b9a6c" stroke-width="1.5"/><path d="M1 9 13 1l12 8" fill="none" stroke="#7b9a6c" stroke-width="1.5"/><path d="M1 9l12 7.5L25 9" fill="none" stroke="#7b9a6c" stroke-width="1.5"/></svg>';
-
-function speichereVerlauf() {
-  verlauf = verlauf.slice(0, 30);
-  localStorage.setItem("lovebox-verlauf", JSON.stringify(verlauf));
-  zeichneVerlauf();
-}
-
-function zeichneVerlauf() {
-  const ul = $("verlauf");
-  ul.innerHTML = "";
-  const neuester = verlauf[0];
-  const istGelesen = (m) => gelesen && Number(gelesen.id) >= Number(m.id);
-  // Fähnchen oben = der neueste Brief liegt noch ungelesen in ihrer Box
-  $("kasten").classList.toggle("voll", !!neuester && !istGelesen(neuester));
-
-  if (!verlauf.length) { ul.innerHTML = '<li class="leer">Noch keine Briefe.</li>'; return; }
-  for (const m of verlauf) {
-    const li = document.createElement("li");
-    const ok = istGelesen(m);
-    li.innerHTML = ok ? ICON_OFFEN : ICON_ZU;
-    const inhalt = document.createElement("div");
-    const text = document.createElement("div");
-    text.className = "text";
-    text.textContent = m.text;
-    const meta = document.createElement("div");
-    meta.className = "meta" + (ok ? " gelesen" : "");
-    meta.textContent = `${wann(m.t || Number(m.id) / 1000)} · ${ok ? "gelesen" : "liegt im Briefkasten"}`;
-    inhalt.append(text, meta);
-    li.append(inhalt);
-    ul.append(li);
-  }
-}
-
-function wann(sekunden) {
-  if (!sekunden) return "";
-  const d = new Date(sekunden * 1000), heute = new Date();
-  const uhr = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-  if (d.toDateString() === heute.toDateString()) return "heute " + uhr;
-  if (d.toDateString() === new Date(heute - 864e5).toDateString()) return "gestern " + uhr;
-  return d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) + " " + uhr;
-}
-
-// Beim Zurückkehren in die App sofort neu verbinden
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && client && !client.connected) client.reconnect();
-});
+$("touchtest").addEventListener("click", () => { if (boxDa()) { sendeBefehl("touchtest"); toast("Die Box zeigt jetzt, wie stark sie den Finger spürt."); } });
+$("trennen").addEventListener("click", () => { cfg = null; localStorage.removeItem("lovebox-cfg"); $("kennung").textContent = ""; verbinde(); zeigeTab("runde"); });
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-
-cfg ? start() : zeigeSetup();
+ladeToene().catch(() => {});
+status(); zeigeTab("runde"); verbinde();
 </script>
 </body>
 </html>
